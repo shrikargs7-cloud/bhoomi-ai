@@ -9,6 +9,7 @@ const TitleReportPage = lazy(() => import('./pages/TitleReportPage').then((m) =>
 const OwnershipPage = lazy(() => import('./pages/OwnershipPage').then((m) => ({ default: m.OwnershipPage })));
 const GisPage = lazy(() => import('./pages/GisPage').then((m) => ({ default: m.GisPage })));
 const ValuationPage = lazy(() => import('./pages/ValuationPage').then((m) => ({ default: m.ValuationPage })));
+const BankPortalPage = lazy(() => import('./pages/BankPortalPage').then((m) => ({ default: m.BankPortalPage })));
 
 const RouteFallback: React.FC = () => (
   <div className="mx-auto max-w-7xl px-6 py-12 text-center text-xs font-semibold text-slate-500">
@@ -27,6 +28,7 @@ export const App: React.FC = () => {
             <Routes>
               {/* Primary BhoomiAI Routes */}
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/bank" element={<BankPortalPage />} />
               <Route path="/documents" element={<DocumentsPage />} />
               <Route path="/title-report" element={<TitleReportPage />} />
               <Route path="/ownership" element={<OwnershipPage />} />

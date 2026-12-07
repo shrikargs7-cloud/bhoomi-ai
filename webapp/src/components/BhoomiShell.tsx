@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   FileText,
@@ -7,6 +7,7 @@ import {
   GitBranch,
   MapPin,
   Calculator,
+  Landmark,
   ChevronDown,
   Plus,
   Download,
@@ -27,6 +28,8 @@ import { useBhoomi } from '../context/BhoomiContext';
 import { DocumentEvidenceModal } from './DocumentEvidenceModal';
 
 export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const {
     activeCaseId,
     activeCase,
@@ -86,14 +89,37 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  const navItems = [
-    { to: '/', label: t('nav_dashboard'), icon: LayoutDashboard, end: true },
-    { to: '/documents', label: t('nav_documents'), icon: FileText },
-    { to: '/title-report', label: t('nav_report'), icon: FileSearch },
-    { to: '/ownership', label: t('nav_ownership'), icon: GitBranch },
-    { to: '/gis', label: t('nav_gis'), icon: MapPin },
-    { to: '/valuation', label: t('nav_valuation'), icon: Calculator },
-  ];
+  const navItems =
+    role === 'farmer'
+      ? [
+          { to: '/', label: t('nav_dashboard'), icon: LayoutDashboard, end: true },
+          { to: '/documents', label: t('nav_documents'), icon: FileText },
+          { to: '/ownership', label: t('nav_ownership'), icon: GitBranch },
+          { to: '/bank', label: t('nav_bank'), icon: Landmark },
+        ]
+      : [
+          { to: '/bank', label: t('nav_bank'), icon: Landmark, end: true },
+          { to: '/title-report', label: t('nav_report'), icon: FileSearch },
+          { to: '/documents', label: t('nav_documents'), icon: FileText },
+          { to: '/ownership', label: t('nav_ownership'), icon: GitBranch },
+          { to: '/gis', label: t('nav_gis'), icon: MapPin },
+          { to: '/valuation', label: t('nav_valuation'), icon: Calculator },
+        ];
+
+  const handleSwitchToFarmer = () => {
+    setRole('farmer');
+    const farmerSafe = ['/', '/documents', '/ownership'];
+    if (!farmerSafe.includes(location.pathname)) {
+      navigate('/');
+    }
+  };
+
+  const handleSwitchToBank = () => {
+    setRole('reviewer');
+    if (location.pathname === '/') {
+      navigate('/bank');
+    }
+  };
 
   const handleCreateCaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,6 +331,9 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   key={item.to}
                   to={item.to}
                   end={item.end}
+                  onClick={() => {
+                    if (item.to === '/bank') setRole('reviewer');
+                  }}
                   className={({ isActive }) =>
                     `flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11.5px] font-semibold transition ${
                       isActive
@@ -335,26 +364,26 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
             >
               <button
                 type="button"
-                onClick={() => setRole('farmer')}
+                onClick={handleSwitchToFarmer}
                 className={`flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${
                   role === 'farmer'
                     ? 'bg-[#239B65] text-white shadow-2xs'
                     : 'text-emerald-200/80 hover:text-white'
                 }`}
-                title="Farmer / Landowner guidance view"
+                title="Simple Farmer & Landowner guidance view"
               >
                 <User className="h-3 w-3" />
                 <span className="hidden sm:inline">{t('role_farmer')}</span>
               </button>
               <button
                 type="button"
-                onClick={() => setRole('reviewer')}
+                onClick={handleSwitchToBank}
                 className={`flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${
                   role === 'reviewer'
                     ? 'bg-[#D6A84B] text-[#123D32] shadow-2xs'
                     : 'text-emerald-200/80 hover:text-white'
                 }`}
-                title="Reviewer Queue & correction view"
+                title="Bank Underwriting, Collateral & Reviewer portal"
               >
                 <UserCheck className="h-3 w-3" />
                 <span className="hidden sm:inline">{t('role_reviewer')}</span>
@@ -418,6 +447,9 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                onClick={() => {
+                  if (item.to === '/bank') setRole('reviewer');
+                }}
                 className={({ isActive }) =>
                   `flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                     isActive

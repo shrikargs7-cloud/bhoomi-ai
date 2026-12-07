@@ -28,6 +28,32 @@ interface AuthUser {
   role: string;
 }
 
+export interface CaseJourneyState {
+  form21Prepared: boolean;
+  nocLetterPrepared: boolean;
+  submittedToBank: boolean;
+  submittedAt: string | null;
+  loanPurpose: 'KCC Crop Loan' | 'Agri Land Mortgage' | 'Sale / Inheritance Prep';
+  requestedAmountInr: number;
+  bankDecision: 'pending' | 'conditional_hold' | 'approved_for_sanction' | 'escalated_panel';
+  bankDecisionNotes: string;
+  bankDecisionAt: string | null;
+  bankOfficerName: string;
+}
+
+const DEFAULT_JOURNEY: CaseJourneyState = {
+  form21Prepared: false,
+  nocLetterPrepared: false,
+  submittedToBank: false,
+  submittedAt: null,
+  loanPurpose: 'KCC Crop Loan',
+  requestedAmountInr: 500000,
+  bankDecision: 'pending',
+  bankDecisionNotes: '',
+  bankDecisionAt: null,
+  bankOfficerName: 'Branch Credit Manager (Bidadi RRB)',
+};
+
 interface BhoomiContextValue {
   activeCaseId: string;
   activeCase: LandCase | null;
@@ -42,6 +68,14 @@ interface BhoomiContextValue {
   token: string | null;
   toast: { msg: string; type: 'ok' | 'err' | 'warn' } | null;
   showToast: (msg: string, type?: 'ok' | 'err' | 'warn') => void;
+  journey: CaseJourneyState;
+  updateJourney: (patch: Partial<CaseJourneyState>) => void;
+  submitCaseToBank: (purpose: CaseJourneyState['loanPurpose'], amountInr: number) => void;
+  recordBankDecision: (
+    decision: CaseJourneyState['bankDecision'],
+    notes: string,
+    officerName?: string
+  ) => void;
   selectCase: (caseId: string) => Promise<void>;
   refreshCase: () => Promise<void>;
   refreshCasesList: () => Promise<void>;
@@ -80,7 +114,34 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [activeCase, setActiveCase] = useState<LandCase | null>(null);
   const [casesList, setCasesList] = useState<CaseSummaryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [role, setRole] = useState<'farmer' | 'reviewer'>('reviewer');
+  const [role, setRoleState] = useState<'farmer' | 'reviewer'>(() => {
+    const saved = localStorage.getItem('bhoomi_role');
+    return saved === 'reviewer' ? 'reviewer' : 'farmer';
+  });
+  const setRole = useCallback((r: 'farmer' | 'reviewer') => {
+    setRoleState(r);
+    localStorage.setItem('bhoomi_role', r);
+  }, []);
+  const [journeyMap, setJourneyMap] = useState<Record<string, CaseJourneyState>>(() => {
+    try {
+      const raw = localStorage.getItem('bhoomi_journey_map');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const journey: CaseJourneyState = journeyMap[activeCaseId] || DEFAULT_JOURNEY;
+  const updateJourney = useCallback(
+    (patch: Partial<CaseJourneyState>) => {
+      setJourneyMap((prev) => {
+        const current = prev[activeCaseId] || DEFAULT_JOURNEY;
+        const next = { ...prev, [activeCaseId]: { ...current, ...patch } };
+        localStorage.setItem('bhoomi_journey_map', JSON.stringify(next));
+        return next;
+      });
+    },
+    [activeCaseId]
+  );
   const [lang, setLang] = useState<Lang>('en');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('bhoomi_token'));
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -222,9 +283,16 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const resetDemoCases = async () => {
     const res = await apiFetch('/cases/reset-demo', { method: 'POST' });
     if (res.ok) {
+      setJourneyMap((prev) => {
+        const next = { ...prev };
+        delete next['BHOOMI-DEMO-001'];
+        delete next['BHOOMI-CLEAN-002'];
+        localStorage.setItem('bhoomi_journey_map', JSON.stringify(next));
+        return next;
+      });
       await refreshCasesList();
       await loadCase('BHOOMI-DEMO-001');
-      showToast('Synthetic demo cases reset cleanly.', 'ok');
+      showToast('Demo cases & workflow reset cleanly.', 'ok');
     } else {
       showToast('Failed to reset demo cases', 'err');
     }
@@ -409,6 +477,56 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     selectCase('BHOOMI-DEMO-001');
   };
 
+  const submitCaseToBank = useCallback(
+    (purpose: CaseJourneyState['loanPurpose'], amountInr: number) => {
+      const nowStr = new Date().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      updateJourney({
+        submittedToBank: true,
+        submittedAt: nowStr,
+        loanPurpose: purpose,
+        requestedAmountInr: amountInr,
+      });
+      showToast('Land file sent to Bank Officer for loan review.', 'ok');
+    },
+    [updateJourney, showToast]
+  );
+
+  const recordBankDecision = useCallback(
+    (
+      decision: CaseJourneyState['bankDecision'],
+      notes: string,
+      officerName?: string
+    ) => {
+      const nowStr = new Date().toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      updateJourney({
+        bankDecision: decision,
+        bankDecisionNotes: notes,
+        bankDecisionAt: nowStr,
+        bankOfficerName: officerName || user?.name || 'Branch Credit Manager (Bidadi RRB)',
+      });
+      const label =
+        decision === 'approved_for_sanction'
+          ? 'Approved for Loan Sanction'
+          : decision === 'conditional_hold'
+          ? 'Conditional Hold issued — Farmer notified'
+          : decision === 'escalated_panel'
+          ? 'Escalated to Panel Advocate'
+          : 'Decision reset to Pending';
+      showToast(label, decision === 'approved_for_sanction' ? 'ok' : 'warn');
+    },
+    [updateJourney, showToast, user]
+  );
+
   const t = useCallback((key: string) => UI_STRINGS[lang][key] || UI_STRINGS.en[key] || key, [lang]);
 
   return (
@@ -427,6 +545,10 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         token,
         toast,
         showToast,
+        journey,
+        updateJourney,
+        submitCaseToBank,
+        recordBankDecision,
         selectCase,
         refreshCase,
         refreshCasesList,

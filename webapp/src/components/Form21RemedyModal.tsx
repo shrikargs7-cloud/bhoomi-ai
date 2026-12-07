@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, FileText, Download, CheckCircle, ShieldCheck, MapPin, Printer } from 'lucide-react';
+import { X, FileText, CheckCircle, ShieldCheck, MapPin, Printer, CheckCircle2 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
 
 interface Form21RemedyModalProps {
@@ -8,11 +8,22 @@ interface Form21RemedyModalProps {
 }
 
 export const Form21RemedyModal: React.FC<Form21RemedyModalProps> = ({ isOpen, onClose }) => {
-  const { activeCase, lang } = useBhoomi();
+  const { activeCase, lang, journey, updateJourney, showToast } = useBhoomi();
 
   if (!isOpen || !activeCase) return null;
 
+  const handleMarkReady = () => {
+    updateJourney({ form21Prepared: true });
+    showToast(
+      lang === 'kn'
+        ? 'ಫಾರ್ಮ್ ೨೧ ಅರ್ಜಿ ನಾಡಕಚೇರಿಗೆ ಸಿದ್ಧವಾಗಿದೆ.'
+        : 'Form 21 application marked ready for Nadakacheri & Bank.',
+      'ok'
+    );
+  };
+
   const handlePrint = () => {
+    updateJourney({ form21Prepared: true });
     window.print();
   };
 
@@ -26,9 +37,17 @@ export const Form21RemedyModal: React.FC<Form21RemedyModalProps> = ({ isOpen, on
               <FileText className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#123D32]">
-                {lang === 'kn' ? 'ಫಾರ್ಮ್ ೨೧ ಖಾತೆ ಬದಲಾವಣೆ ಅರ್ಜಿ (Form 21)' : 'Form 21 Mutation Petition Draft'}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-extrabold text-[#123D32]">
+                  {lang === 'kn' ? 'ಫಾರ್ಮ್ ೨೧ ಖಾತೆ ಬದಲಾವಣೆ ಅರ್ಜಿ (Form 21)' : 'Form 21 Mutation Petition Draft'}
+                </h2>
+                {journey.form21Prepared && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Ready for Nadakacheri
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-slate-500">
                 Karnataka Land Revenue Act, 1964 — Section 128 (Inheritance &amp; Pauti Khata)
               </p>
@@ -127,12 +146,19 @@ export const Form21RemedyModal: React.FC<Form21RemedyModalProps> = ({ isOpen, on
             <MapPin className="h-4 w-4 text-[#239B65]" />
             <span>Filing location: Taluk Office or Nadakacheri Center</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onClose}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               Close
+            </button>
+            <button
+              onClick={handleMarkReady}
+              className="flex items-center gap-1.5 rounded-xl border border-[#239B65]/40 bg-emerald-50 px-4 py-2 text-xs font-bold text-[#123D32] hover:bg-emerald-100 cursor-pointer"
+            >
+              <CheckCircle2 className="h-4 w-4 text-[#239B65]" />
+              <span>Mark Form 21 Ready</span>
             </button>
             <button
               onClick={handlePrint}

@@ -33,6 +33,7 @@ export const DocumentsPage: React.FC = () => {
   const {
     activeCase,
     role,
+    lang,
     t,
     uploadDocument,
     deleteDocument,
@@ -115,6 +116,127 @@ export const DocumentsPage: React.FC = () => {
     { id: 'review_queue', label: 'Field Review Queue', badge: allFieldsWithDoc.length, icon: CheckSquare },
     { id: 'evaluation', label: 'Evaluation Benchmarks', icon: BarChart3 },
   ];
+
+  const FRIENDLY_DOC_NAMES: Record<string, { en: string; kn: string }> = {
+    RTC: { en: 'RTC / Pahani Extract', kn: 'ಪಹಣಿ / ಆರ್‌ಟಿಸಿ' },
+    DEATH_CERTIFICATE: { en: 'Death Certificate', kn: 'ಮರಣ ಪ್ರಮಾಣಪತ್ರ' },
+    PARTITION_DEED: { en: 'Registered Partition Deed', kn: 'ವಿಭಾಗ ಪತ್ರ' },
+    SALE_DEED: { en: 'Registered Sale Deed', kn: 'ಕ್ರಯ ಪತ್ರ' },
+    MUTATION_EXTRACT: { en: 'Mutation Register Extract (MR)', kn: 'ಮ್ಯುಟೇಷನ್ ದಾಖಲೆ (MR)' },
+    SURVEY_SKETCH: { en: 'Survey Sketch (Tippani)', kn: 'ಸರ್ವೇ ಟಿಪ್ಪಣಿ ನಕ್ಷೆ' },
+  };
+
+  if (role === 'farmer') {
+    return (
+      <div className="mx-auto max-w-[1100px] px-4 py-6 lg:px-6 space-y-5">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.webp"
+          multiple
+          className="hidden"
+          onChange={(e) => handleFiles(e.target.files)}
+        />
+
+        <div className="rounded-2xl border border-[#164E49]/15 bg-white p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-xl font-extrabold text-[#123D32]">
+                {lang === 'kn' ? 'ನನ್ನ ಜಮೀನಿನ ಕಾಗದಪತ್ರಗಳು' : 'My Land Papers'}
+              </h1>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {lang === 'kn'
+                  ? `ಸರ್ವೇ ನಂ. ${activeCase?.survey_number || '84/1'} • ನಿಮ್ಮ ಫೋನ್‌ನಿಂದ ಪಹಣಿ ಅಥವಾ ಪತ್ರದ ಫೋಟೋ ಸೇರಿಸಿ.`
+                  : `Survey No. ${activeCase?.survey_number || '84/1'} • Upload photos or PDFs of your Pahani, Deed, Death Certificate, or Survey Sketch.`}
+              </p>
+            </div>
+            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-800">
+              {docs.length} {lang === 'kn' ? 'ಕಾಗದಗಳು ಸೇರಿವೆ' : 'Papers Added'}
+            </span>
+          </div>
+
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              handleFiles(e.dataTransfer.files);
+            }}
+            className={`flex min-h-[170px] flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition cursor-pointer ${
+              isDragging
+                ? 'border-[#239B65] bg-[#239B65]/10'
+                : 'border-[#164E49]/30 bg-[#F7F5EB]/70 hover:border-[#239B65]'
+            }`}
+          >
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#239B65] text-white shadow-sm">
+              <Upload className="h-5 w-5" />
+            </div>
+            <h2 className="mt-3 text-base font-extrabold text-[#123D32]">
+              {uploading
+                ? lang === 'kn'
+                  ? 'ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...'
+                  : 'Checking your paper...'
+                : lang === 'kn'
+                ? 'ಇಲ್ಲಿ ಒತ್ತಿ ಫೋಟೋ ಅಥವಾ PDF ಸೇರಿಸಿ'
+                : 'Tap Here to Upload Photo or PDF of Your Land Papers'}
+            </h2>
+            <p className="mt-1 text-xs text-slate-600 max-w-md">
+              {lang === 'kn'
+                ? 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಸುರಕ್ಷಿತವಾಗಿರುತ್ತವೆ ಮತ್ತು ಅನುಮತಿಯಿಲ್ಲದೆ ಹಂಚಿಕೊಳ್ಳಲಾಗುವುದಿಲ್ಲ.'
+                : 'Phone photos (JPG/PNG) or PDFs accepted. Your records stay private.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#164E49]/15 bg-white p-5 shadow-xs space-y-3">
+          <h3 className="text-sm font-extrabold text-[#123D32]">
+            {lang === 'kn' ? `ಸೇರಿಸಿದ ದಾಖಲೆಗಳು (${docs.length})` : `Uploaded Papers (${docs.length})`}
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {docs.map((doc) => {
+              const friendly = FRIENDLY_DOC_NAMES[doc.doc_type]?.[lang] || doc.doc_type;
+              return (
+                <div
+                  key={doc.id}
+                  onClick={() =>
+                    openEvidence({
+                      documentId: doc.id,
+                      documentName: doc.filename,
+                      page: 1,
+                      highlightField: doc.extracted_fields[0] || null,
+                    })
+                  }
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#fdfcf8] p-4 hover:border-[#239B65] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[#239B65]">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-extrabold text-[#123D32] truncate">{friendly}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{doc.filename}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#239B65] px-3 py-1.5 text-xs font-bold text-white shrink-0 hover:bg-[#1b8153] cursor-pointer"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>{lang === 'kn' ? 'ನೋಡಿ' : 'View Paper'}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-6 lg:px-6">
