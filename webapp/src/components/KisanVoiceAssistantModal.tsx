@@ -27,15 +27,16 @@ interface ChatMessage {
 
 const SUGGESTED_CHIPS: Record<'kn' | 'hi' | 'en', string[]> = {
   kn: [
-    'ನನ್ನ ಜಮೀನಿನ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ಮತ್ತು ದಲ್ಲಾಳಿ ಉಳಿತಾಯ ಎಷ್ಟು?',
-    'ಪಹಣಿ ಕಾಲಂ 11 ರಲ್ಲಿ ಅಡಮಾನ ಸಾಲ ಕ್ಲಿಯರ್ ಆಗಿದೆಯೇ?',
-    'ಬ್ಯಾಂಕ್ ಕ್ರೆಡಿಟ್ ಸ್ಕೋರ್ (BhoomiScore) ಎಷ್ಟು ಇದೆ?',
-    'ಸ್ಯಾಟಲೈಟ್ ನಕ್ಷೆ (GIS) ತೆರೆಯಿರಿ',
+    'ನಮ್ಮ ಜಮೀನಿಗೆ ಇವತ್ತಿನ ಮಾರ್ಕೆಟ್ ರೇಟ್ ಮತ್ತೆ ಬ್ರೋಕರ್ ಉಳಿತಾಯ ಎಷ್ಟು?',
+    'ಪಹಣಿ ಕಾಲಂ 11 ರಲ್ಲಿ ಬ್ಯಾಂಕ್ ಸಾಲ ಏನಾದ್ರೂ ಬಾಕಿ ಇದೆಯಾ?',
+    'ಬ್ಯಾಂಕ್ ಲೋನ್ ಸ್ಕೋರ್ (BhoomiScore) ಎಷ್ಟಿದೆ?',
+    'ಸ್ಯಾಟಲೈಟ್ ಮ್ಯಾಪ್ ಓಪನ್ ಮಾಡಿ',
   ],
   hi: [
-    'मेरी जमीन का मार्केट रेट और दलाल बचत कितनी है?',
-    'क्या कॉलम 11 में कोई बैंक कर्ज या गिरवी है?',
-    'बैंक लोन स्कोर (BhoomiScore) और LTV क्या है?',
+    'हमारी जमीन का आज का मार्केट भाव और दलाल की बचत कितनी है?',
+    'क्या कॉलम 11 में कोई बैंक कर्ज या गिरवी बाकी है?',
+    'बैंक लोन स्कोर (BhoomiScore) और कितना लोन मिलेगा?',
+    'जमीन का सैटेलाइट नक्शा खोलें',
   ],
   en: [
     'What is my fair market valuation and broker fee saved?',
@@ -69,13 +70,17 @@ const BLACKLISTED_VOICES = [
   'albert',
   'fred',
   'ralph',
-  'rishi',
-  'lekha',
 ];
 
 const PREFERRED_VOICE_PATTERNS = [
   'google us english',
   'google uk english female',
+  'google हिन्दी',
+  'google ಕನ್ನಡ',
+  'microsoft swara',
+  'microsoft madhur',
+  'microsoft sapna',
+  'microsoft gagan',
   'microsoft aria',
   'microsoft jenny',
   'microsoft neerja',
@@ -103,18 +108,24 @@ function scoreAssistantVoice(voice: SpeechSynthesisVoice, targetLang: 'kn' | 'hi
   const lang = voice.lang.toLowerCase();
 
   let score = 0;
-  if (lang.startsWith(`${targetLang}-in`)) score += 120;
-  else if (lang.startsWith(targetLang)) score += 95;
-  else if (targetLang !== 'en' && lang.startsWith('en')) score += 20;
-  else if (lang.startsWith('en-us') || lang.startsWith('en-gb')) score += 60;
+  // Always prioritize matching the active spoken script first so Kannada/Hindi text uses native pronunciation
+  if (lang.startsWith(`${targetLang}-in`)) score += 450;
+  else if (lang.startsWith(targetLang)) score += 400;
+  else if (targetLang === 'en' && (lang.startsWith('en-us') || lang.startsWith('en-gb') || lang.startsWith('en-in'))) score += 220;
+  else if (targetLang !== 'en' && lang.startsWith('en-in')) score += 60;
+  else if (lang.startsWith('en')) score += 20;
 
   PREFERRED_VOICE_PATTERNS.forEach((pat, idx) => {
     if (name.includes(pat)) {
-      score += 80 - idx * 3;
+      score += 90 - idx * 2;
     }
   });
 
-  if (!voice.localService) score += 25; // Cloud neural voices sound crisper and less flat
+  if (name.includes('lekha') || name.includes('rishi')) {
+    score -= 40; // Prefer Google/Microsoft neural Indian voices over older compact ones when available
+  }
+
+  if (!voice.localService) score += 30;
   return score;
 }
 
@@ -130,10 +141,20 @@ function pickBestAssistantVoice(
 }
 
 function formatForSpeech(raw: string, langCode: 'kn' | 'hi' | 'en'): string {
-  if (langCode !== 'en') {
+  if (langCode === 'kn') {
     return raw
-      .replace(/₹\s*(\d+(?:\.\d+)?)/g, '$1 rupees')
-      .replace(/[·—]/g, ', ')
+      .replace(/₹\s*/g, '')
+      .replace(/%/g, ' ಪರ್ಸೆಂಟ್')
+      .replace(/[·—–]/g, ', ')
+      .replace(/[()]/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  if (langCode === 'hi') {
+    return raw
+      .replace(/₹\s*/g, '')
+      .replace(/%/g, ' परसेंट')
+      .replace(/[·—–]/g, ', ')
       .replace(/[()]/g, ', ')
       .replace(/\s+/g, ' ')
       .trim();
@@ -192,13 +213,13 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
 
   const greetingText = useMemo(() => {
     if (currentLang === 'kn') {
-      return `ನಮಸ್ಕಾರ! ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}, ${analytics.extentDisplay}) ಲೈವ್ ಡೇಟಾ ಸಿದ್ಧವಾಗಿದೆ. ಮೈಕ್ ಒತ್ತಿ ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ.`;
+      return `ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ರೆಡಿ ಇದೆ. ಮಾರ್ಕೆಟ್ ರೇಟ್, ಪಹಣಿ ಸಾಲ ಅಥವಾ ಬ್ಯಾಂಕ್ ಲೋನ್ ಬಗ್ಗೆ ಏನಾದ್ರೂ ಕೇಳಿ.`;
     }
     if (currentLang === 'hi') {
-      return `नमस्ते! सर्वे ${analytics.surveyNumber} (${analytics.village}, ${analytics.extentDisplay}) का लाइव डेटा तैयार है। माइक दबाकर बोलें या टाइप करें।`;
+      return `नमस्ते जी! आपका सर्वे ${analytics.surveyNumber} (${analytics.village}) तैयार है। मार्केट भाव, कॉलम 11 कर्ज या बैंक लोन के बारे में कुछ भी पूछिए।`;
     }
     return `Ready for Survey ${analytics.surveyNumber} in ${analytics.village}. Ask me about market valuation, Column 11 loans, or bank credit risk.`;
-  }, [currentLang, analytics.surveyNumber, analytics.village, analytics.extentDisplay]);
+  }, [currentLang, analytics.surveyNumber, analytics.village]);
 
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [lastSpokenText, setLastSpokenText] = useState<string>('');

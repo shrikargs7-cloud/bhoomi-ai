@@ -506,98 +506,102 @@ export function answerVoiceQuery(
   const savedLakhs = (analytics.totalTpaSavings / 100000).toFixed(2);
 
   // 1. Navigation intents
-  if (/(open|show|go to).*(map|gis|satellite|boundary)|(ನಕ್ಷೆ|ಭೂಪಟ)/.test(q)) {
+  if (/(open|show|go to).*(map|gis|satellite|boundary)|(ನಕ್ಷೆ|ಭೂಪಟ|ಮ್ಯಾಪ್|मैप|नक्शा)/.test(q)) {
     return {
       category: 'navigation',
       navigateTo: '/gis',
       navigateLabel: 'Open Satellite Map (GIS)',
       text:
         lang === 'kn'
-          ? `ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ಜಮೀನಿನ ಸ್ಯಾಟಲೈಟ್ ನಕ್ಷೆ ಮತ್ತು ಗಡಿ ರೇಖೆಗಳನ್ನು ತೆರೆಯಲು ಕೆಳಗಿನ ಬಟನ್ ಒತ್ತಿರಿ.`
+          ? `ಆಯ್ತು, ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ಜಮೀನಿನ ಸ್ಯಾಟಲೈಟ್ ಮ್ಯಾಪ್ ಮತ್ತು ಬೌಂಡರಿ ನೋಡೋಕೆ ಕೆಳಗಿರೋ ಬಟನ್ ಒತ್ತಿ.`
           : lang === 'hi'
-            ? `सर्वे ${analytics.surveyNumber} का सैटेलाइट मैप और सीमा विवरण खोलने के लिए नीचे दिए गए बटन को दबाएं।`
+            ? `जी बिल्कुल, सर्वे ${analytics.surveyNumber} (${analytics.village}) का सैटेलाइट मैप और नक्शा खोलने के लिए नीचे वाले बटन पर क्लिक करें।`
             : `Opening Satellite GIS Map for Survey ${analytics.surveyNumber} in ${analytics.village}.`,
     };
   }
-  if (/(open|show|go to).*(fraud|adversarial|sandbox|stress)|(ವಂಚನೆ)/.test(q)) {
+  if (/(open|show|go to).*(fraud|adversarial|sandbox|stress)|(ವಂಚನೆ|ಫ್ರಾಡ್|फ्रॉड|धोखा)/.test(q)) {
     return {
       category: 'navigation',
       navigateTo: '/adversarial',
       navigateLabel: 'Open Fraud Stress-Test',
       text:
         lang === 'kn'
-          ? 'ನಕಲಿ ಅಡಮಾನ ಮತ್ತು ವಿಸ್ತೀರ್ಣ ವಂಚನೆ ಪತ್ತೆಹಚ್ಚುವ R1–R16 ಸ್ಯಾಂಡ್‌ಬಾಕ್ಸ್ ತೆರೆಯಲು ಸಿದ್ಧವಾಗಿದೆ.'
-          : 'Ready to inspect the Adversarial Fraud Stress-Test Sandbox against Rules R1–R16.',
+          ? 'ಬನ್ನಿ, ನಕಲಿ ಅಡಮಾನ ಮತ್ತೆ ವಿಸ್ತೀರ್ಣ ಗೋಲ್‌ಮಾಲ್ ಹಿಡಿಯೋ ಆರ್-16 ಫ್ರಾಡ್ ಸ್ಯಾಂಡ್‌ಬಾಕ್ಸ್ ಓಪನ್ ಮಾಡೋಣ.'
+          : lang === 'hi'
+            ? 'चलिए, नकली कागज और हेराफेरी पकड़ने वाला फ्रॉड सैंडबॉक्स खोलते हैं। नीचे क्लिक करें।'
+            : 'Ready to inspect the Adversarial Fraud Stress-Test Sandbox against Rules R1–R16.',
     };
   }
-  if (/(open|show|go to).*(document|upload|ocr|studio)|(ದಾಖಲೆ)/.test(q)) {
+  if (/(open|show|go to).*(document|upload|ocr|studio)|(ದಾಖಲೆ|ಪೇಪರ್|ಡಾಕ್ಯುಮೆಂಟ್|कागज|पेपर|दस्तावेज)/.test(q)) {
     return {
       category: 'navigation',
       navigateTo: '/documents',
       navigateLabel: 'Open Land Documents',
       text:
         lang === 'kn'
-          ? `ಪ್ರಸ್ತುತ ${analytics.documentsCount} ದಾಖಲೆಗಳು ಪರಿಶೀಲಿಸಲ್ಪಟ್ಟಿವೆ. ದಾಖಲೆ ಪುಟವನ್ನು ತೆರೆಯಿರಿ.`
-          : `There are currently ${analytics.documentsCount} processed documents on Survey ${analytics.surveyNumber}. Opening Documents.`,
+          ? `ಈಗಾಗಲೇ ${analytics.documentsCount} ಪೇಪರ್ ಚೆಕ್ ಆಗಿದೆ. ಡಾಕ್ಯುಮೆಂಟ್ಸ್ ಪೇಜ್ ಓಪನ್ ಮಾಡೋಕೆ ಕೆಳಗೆ ಕ್ಲಿಕ್ ಮಾಡಿ.`
+          : lang === 'hi'
+            ? `अभी तक ${analytics.documentsCount} कागज चेक हो चुके हैं। डॉक्यूमेंट्स पेज खोलने के लिए नीचे दबाएं।`
+            : `There are currently ${analytics.documentsCount} processed documents on Survey ${analytics.surveyNumber}. Opening Documents.`,
     };
   }
 
   // 2. Valuation, Market Rate, Guidance Value & Zero-TPA Savings
-  if (/(price|rate|value|market|guidance|broker|save|commission|buyer|offer|ಬೆಲೆ|ಮಾರುಕಟ್ಟೆ|ದಲ್ಲಾಳಿ|उಳಿಸ|ಖರೀದಿ|भाव|कीमत|दलाल)/.test(q)) {
+  if (/(price|rate|value|market|guidance|broker|save|commission|buyer|offer|ಬೆಲೆ|ಮಾರುಕಟ್ಟೆ|ರೇಟ್|ದಲ್ಲಾಳಿ|ಬ್ರೋಕರ್|ಉಳಿಸ|ಖರೀದಿ|भाव|कीमत|रेट|दलाल|बचत|खरीद)/.test(q)) {
     return {
       category: 'valuation',
       navigateTo: '/kisan',
       navigateLabel: 'Open Farmer Buy & Sell',
       text:
         lang === 'kn'
-          ? `ನಿಮ್ಮ ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.extentDisplay}) ಜಮೀನಿಗೆ ಸರ್ಕಾರಿ ಮಾರ್ಗಸೂಚಿ ಬೆಲೆ ₹${guidanceLakhs} ಲಕ್ಷ/ಎಕರೆ, ಆದರೆ ನೈಜ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ₹${marketLakhs} ಲಕ್ಷ/ಎಕರೆ (ಒಟ್ಟು ₹${totalCr} ಕೋಟಿ). ದಲ್ಲಾಳಿ (TPA) ಇಲ್ಲದೆ ನೇರವಾಗಿ ಮಾರಾಟ ಮಾಡುವುದರಿಂದ ₹${savedLakhs} ಲಕ್ಷ ಉಳಿತಾಯವಾಗುತ್ತದೆ.`
+          ? `ನೋಡಿ, ನಿಮ್ಮ ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.extentDisplay}) ಜಮೀನಿಗೆ ಸರ್ಕಾರಿ ರೇಟ್ ಎಕರೆಗೆ ${guidanceLakhs} ಲಕ್ಷ ರೂಪಾಯಿ ಇದೆ. ಆದ್ರೆ ಇವತ್ತಿನ ಮಾರ್ಕೆಟ್ ರೇಟ್ ${marketLakhs} ಲಕ್ಷ ರೂಪಾಯಿ ಎಕರೆ, ಅಂದ್ರೆ ಒಟ್ಟು ${totalCr} ಕೋಟಿ ರೂಪಾಯಿ ಆಗುತ್ತೆ! ಬ್ರೋಕರ್ ಇಲ್ಲದೆ ಡೈರೆಕ್ಟ್ ಆಗಿ ಮಾರಿದ್ರೆ ${savedLakhs} ಲಕ್ಷ ರೂಪಾಯಿ ನಿಮ್ಮ ಕೈಯಲ್ಲೇ ಉಳಿಯುತ್ತೆ.`
           : lang === 'hi'
-            ? `सर्वे ${analytics.surveyNumber} (${analytics.extentDisplay}) का सरकारी गाइडलाइन रेट ₹${guidanceLakhs} लाख/एकड़ है, जबकि बाजार भाव ₹${marketLakhs} लाख/एकड़ (कुल ₹${totalCr} करोड़) है। बिना दलाल के सीधे बेचने पर ₹${savedLakhs} लाख की बचत होगी।`
+            ? `देखिए जी, आपके सर्वे ${analytics.surveyNumber} (${analytics.extentDisplay}) का सरकारी सर्कल रेट ${guidanceLakhs} लाख रुपये एकड़ है, लेकिन आसपास का असली मार्केट भाव ${marketLakhs} लाख रुपये एकड़ चल रहा है — यानी कुल कीमत करीब ${totalCr} करोड़ रुपये। बिना किसी दलाल के सीधे बेचने पर पूरे ${savedLakhs} लाख रुपये आपकी जेब में बचेंगे।`
             : `For Survey ${analytics.surveyNumber} (${analytics.extentDisplay}), the Govt Guidance Rate is ₹${guidanceLakhs}L/acre while Fair Market Value is ₹${marketLakhs}L/acre (Total ₹${totalCr} Cr). Selling directly without a broker saves ₹${analytics.totalTpaSavings.toLocaleString('en-IN')}.`,
     };
   }
 
   // 3. Mortgage, Column 11, Encumbrance, Title Issues
-  if (/(mortgage|loan|lien|encumbrance|col|column 11|ec|issue|flag|discrepancy|clear|ಅಡಮಾನ|ಸಾಲ|ಕಾಲಂ 11|ಪಹಣಿ|ಋಣಭಾರ|कर्ज|गिरवी)/.test(q)) {
+  if (/(mortgage|loan|lien|encumbrance|col|column 11|ec|issue|flag|discrepancy|clear|ಅಡಮಾನ|ಸಾಲ|ಲೋನ್|ಕಾಲಂ 11|ಪಹಣಿ|ಋಣಭಾರ|ಕ್ಲಿಯರ್|ತೊಂದರೆ|कर्ज|लोन|गिरवी|कॉलम 11|क्लियर|दिक्कत)/.test(q)) {
     return {
       category: 'title',
       navigateTo: '/title-report',
       navigateLabel: 'Open Title Audit (R1–R16)',
       text:
         lang === 'kn'
-          ? `ಸರ್ವೆ ${analytics.surveyNumber} ಶೀರ್ಷಿಕೆ ಅನುಸರಣೆ ${analytics.compliancePct}% ಇದೆ ಮತ್ತು ${analytics.openIssuesCount} ಬಾಕಿ ಸಮಸ್ಯೆಗಳಿವೆ. ${analytics.hasActiveMortgage ? 'ಕಾಲಂ 11 ರಲ್ಲಿ ಸಕ್ರಿಯ ಬ್ಯಾಂಕ್ ಅಡಮಾನ (Mortgage) ದಾಖಲಾಗಿದೆ — ಬಿಡುಗಡೆ ಪತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.' : 'ಯಾವುದೇ ಸಕ್ರಿಯ ಅಡಮಾನ ಪತ್ತೆಯಾಗಿಲ್ಲ — ಶೀರ್ಷಿಕೆ ಶುದ್ಧವಾಗಿದೆ.'}`
+          ? `ಪಹಣಿ ಮತ್ತೆ ದಾಖಲೆ ಚೆಕ್ ಮಾಡಿದ್ದೀವಿ — ${analytics.compliancePct} ಪರ್ಸೆಂಟ್ ಓಕೆ ಇದೆ, ${analytics.openIssuesCount} ವಿಷ್ಯ ಚೆಕ್ ಮಾಡಬೇಕಾಗಿದೆ. ${analytics.hasActiveMortgage ? 'ಕಾಲಂ 11 ರಲ್ಲಿ ಇನ್ನೂ ಬ್ಯಾಂಕ್ ಅಡಮಾನ ಸಾಲ ತೋರಿಸ್ತಾ ಇದೆ — ಬ್ಯಾಂಕ್ ಕ್ಲಿಯರೆನ್ಸ್ ಪೇಪರ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ್ರೆ ಪಕ್ಕಾ ಕ್ಲಿಯರ್ ಆಗುತ್ತೆ.' : 'ಒಳ್ಳೆ ಸುದ್ದಿ! ಕಾಲಂ 11 ರಲ್ಲಿ ಯಾವ್ದೇ ಸಾಲ ಅಥವಾ ಅಡಮಾನ ಇಲ್ಲ, ಪೇಪರ್ ಪಕ್ಕಾ ಕ್ಲೀನ್ ಆಗಿದೆ.'}`
           : lang === 'hi'
-            ? `सर्वे ${analytics.surveyNumber} की टाइटल अनुपालन दर ${analytics.compliancePct}% है और ${analytics.openIssuesCount} खुले मुद्दे हैं। ${analytics.hasActiveMortgage ? 'कॉलम 11 में सक्रिय बैंक बंधक दर्ज है — रिलीज डीड अपलोड करें।' : 'कोई सक्रिय बंधक नहीं मिला — रिकॉर्ड साफ है।'}`
+            ? `हमने आपके सारे पेपर चेक कर लिए हैं — ${analytics.compliancePct} परसेंट रिकॉर्ड ठीक है और ${analytics.openIssuesCount} पॉइंट पर ध्यान देना है। ${analytics.hasActiveMortgage ? 'कॉलम 11 में अभी बैंक का कर्ज या गिरवी दिख रही है — बैंक से डिस्चार्ज डीड अपलोड कर दें तो एकदम साफ हो जाएगा।' : 'अच्छी खबर है जी, कॉलम 11 में कोई कर्ज या गिरवी नहीं है — आपका टाइटल एकदम क्लियर है।'}`
             : `Title compliance for Survey ${analytics.surveyNumber} is ${analytics.compliancePct}% with ${analytics.openIssuesCount} open R1–R16 finding(s). ${analytics.mortgageSummary}`,
     };
   }
 
   // 4. Banker Underwriting: BhoomiScore, LTV, DSCR, SARFAESI, CERSAI, MODT
-  if (/(bank|credit|score|ltv|dscr|sarfaesi|cersai|modt|haircut|pd|lgd|risk|sanction|ಬ್ಯಾಂಕ್|ಕ್ರೆಡಿಟ್)/.test(q)) {
+  if (/(bank|credit|score|ltv|dscr|sarfaesi|cersai|modt|haircut|pd|lgd|risk|sanction|ಬ್ಯಾಂಕ್|ಕ್ರೆಡಿಟ್|ಸ್ಕೋರ್|बैंक|स्कोर|क्रेडिट)/.test(q)) {
     return {
       category: 'banker',
       navigateTo: '/finance',
       navigateLabel: 'Open Banker Credit & Risk',
       text:
         lang === 'kn'
-          ? `ಬ್ಯಾಂಕರ್ ಕ್ರೆಡಿಟ್ ವರದಿ: ಭೂಮಿಸ್ಕೋರ್ ${analytics.bhoomiScore}/900 (${analytics.riskBand}), ಡೀಫಾಲ್ಟ್ ಸಾಧ್ಯತೆ ${analytics.defaultProbabilityPct}%, LTV ಮಿತಿ ${analytics.ltvPct}%, ಹೇರ್‌ಕಟ್ ${analytics.haircutPct}%, ಶಿಫಾರಸು: ${analytics.creditRecommendation}.`
+          ? `ಬ್ಯಾಂಕ್ ರಿಪೋರ್ಟ್ ಪ್ರಕಾರ ನಿಮ್ಮ ಭೂಮಿಸ್ಕೋರ್ 900 ಕ್ಕೆ ${analytics.bhoomiScore} ಇದೆ. ಎಲ್‌ಟಿವಿ ಲಿಮಿಟ್ ${analytics.ltvPct} ಪರ್ಸೆಂಟ್ ಮತ್ತೆ ಹೇರ್‌ಕಟ್ ${analytics.haircutPct} ಪರ್ಸೆಂಟ್. ಬ್ಯಾಂಕ್ ಸ್ಟೇಟಸ್: ${analytics.hasActiveMortgage ? 'ಹಳೆ ಅಡಮಾನ ಕ್ಲಿಯರ್ ಮಾಡಿದ್ರೆ ಲೋನ್ ಪಾಸ್ ಆಗುತ್ತೆ.' : 'ಲೋನ್ ಪಾಸ್ ಆಗೋಕೆ ಪಕ್ಕಾ ರೆಡಿ ಇದೆ!'}`
           : lang === 'hi'
-            ? `बैंकर क्रेडिट रिपोर्ट: भूमिस्कोर ${analytics.bhoomiScore}/900 (${analytics.riskBand}), PD ${analytics.defaultProbabilityPct}%, LTV ${analytics.ltvPct}%, हेयरकट ${analytics.haircutPct}%, सिफारिश: ${analytics.creditRecommendation}।`
+            ? `बैंक वालों के हिसाब से आपका भूमिस्कोर 900 में से ${analytics.bhoomiScore} है। एलटीवी लिमिट ${analytics.ltvPct} परसेंट और हेयरकट ${analytics.haircutPct} परसेंट निकल रहा है। ${analytics.hasActiveMortgage ? 'पुराना कर्ज क्लियर होते ही लोन पास हो जाएगा।' : 'लोन मंजूरी के लिए फाइल बिल्कुल तैयार है जी!'}`
             : `Banker Appraisal for Survey ${analytics.surveyNumber}: BhoomiScore ${analytics.bhoomiScore}/900 (${analytics.riskBand}), PD ${analytics.defaultProbabilityPct}%, LGD ${analytics.lgdPct}%, LTV cap ${analytics.ltvPct}%, DSCR ${analytics.dscr}x, Basel III Haircut ${analytics.haircutPct}%. Recommendation: ${analytics.creditRecommendation}.`,
     };
   }
 
   // 5. Parcel / Owner / Khata / Extent Info
-  if (/(owner|khata|extent|area|who|village|survey|ಮಾಲೀಕ|ಖಾತೆ|ವಿಸ್ತೀರ್ಣ|ಗ್ರಾಮ|मालिक|जमीन)/.test(q)) {
+  if (/(owner|khata|extent|area|who|village|survey|ಮಾಲೀಕ|ಖಾತೆ|ವಿಸ್ತೀರ್ಣ|ಗ್ರಾಮ|ಹೆಸರು|मालिक|जमीन|किसके नाम|रकबा)/.test(q)) {
     return {
       category: 'parcel',
       navigateTo: '/ownership',
       navigateLabel: 'Open Ownership Tree',
       text:
         lang === 'kn'
-          ? `ಖಾತೆದಾರರು: ${analytics.ownerName}. ಸರ್ವೆ ನಂಬರ್ ${analytics.surveyNumber}, ಗ್ರಾಮ: ${analytics.village}, ${analytics.district}. ವಿಸ್ತೀರ್ಣ: ${analytics.extentDisplay}. ${analytics.khataNumber}, ${analytics.mutationOrder}.`
+          ? `ಈ ಜಮೀನು ${analytics.ownerName} ಅವರ ಹೆಸರಲ್ಲಿದೆ. ${analytics.village} ಗ್ರಾಮದ ಸರ್ವೆ ನಂಬರ್ ${analytics.surveyNumber}, ಒಟ್ಟು ${analytics.extentDisplay}. ${analytics.khataNumber} ಮತ್ತೆ ${analytics.mutationOrder} ದಾಖಲಾಗಿದೆ.`
           : lang === 'hi'
-            ? `खातेदार: ${analytics.ownerName}। सर्वे नंबर ${analytics.surveyNumber}, ग्राम: ${analytics.village}। क्षेत्रफल: ${analytics.extentDisplay}।`
+            ? `यह जमीन ${analytics.ownerName} जी के नाम पर दर्ज है। गांव ${analytics.village}, सर्वे नंबर ${analytics.surveyNumber}, कुल रकबा ${analytics.extentDisplay}।`
             : `Registered Khatedar: ${analytics.ownerName}. Parcel: Survey ${analytics.surveyNumber}, ${analytics.village}, ${analytics.district}. Extent: ${analytics.extentDisplay} (${analytics.khataNumber}, ${analytics.mutationOrder}).`,
     };
   }
@@ -607,9 +611,9 @@ export function answerVoiceQuery(
     category: 'summary',
     text:
       lang === 'kn'
-        ? `ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ಸಾರಾಂಶ: ಮಾಲೀಕರು ${analytics.ownerName}, ವಿಸ್ತೀರ್ಣ ${analytics.extentDisplay}, ಮಾರುಕಟ್ಟೆ ಮೌಲ್ಯ ₹${totalCr} ಕೋಟಿ, ಭೂಮಿಸ್ಕೋರ್ ${analytics.bhoomiScore}/900. ನೀವು ಬೆಲೆ, ಅಡಮಾನ, ಬ್ಯಾಂಕ್ ರಿಸ್ಕ್ ಅಥವಾ ನಕ್ಷೆಯ ಬಗ್ಗೆ ಕೇಳಬಹುದು.`
+        ? `ನೋಡಿ, ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ಮಾಲೀಕರು ${analytics.ownerName}, ವಿಸ್ತೀರ್ಣ ${analytics.extentDisplay}. ಇವತ್ತಿನ ಮಾರ್ಕೆಟ್ ಬೆಲೆ ಸುಮಾರು ${totalCr} ಕೋಟಿ ರೂಪಾಯಿ ಮತ್ತೆ ಭೂಮಿಸ್ಕೋರ್ ${analytics.bhoomiScore}. ನೀವು ಮಾರ್ಕೆಟ್ ರೇಟ್, ಪಹಣಿ ಸಾಲ, ಬ್ಯಾಂಕ್ ಲೋನ್ ಅಥವಾ ಮ್ಯಾಪ್ ಬಗ್ಗೆ ಏನಾದ್ರೂ ಕೇಳಬಹುದು!`
         : lang === 'hi'
-          ? `सर्वे ${analytics.surveyNumber} (${analytics.village}) सारांश: मालिक ${analytics.ownerName}, रकबा ${analytics.extentDisplay}, बाजार मूल्य ₹${totalCr} करोड़, भूमिस्कोर ${analytics.bhoomiScore}/900। आप भाव, कर्ज, या नक्शे के बारे में पूछ सकते हैं।`
+          ? `देखिए जी, सर्वे ${analytics.surveyNumber} (${analytics.village}) ${analytics.ownerName} के नाम है, रकबा ${analytics.extentDisplay} और बाजार कीमत करीब ${totalCr} करोड़ रुपये। आप मुझे मार्केट रेट, कॉलम 11 कर्ज, बैंक लोन या नक्शे के बारे में पूछ सकते हैं!`
           : `Live Summary for Survey ${analytics.surveyNumber} (${analytics.village}): Owner ${analytics.ownerName}, Extent ${analytics.extentDisplay}, Fair Market Value ₹${totalCr} Cr (saves ₹${savedLakhs}L vs. broker), BhoomiScore ${analytics.bhoomiScore}/900 (${analytics.creditRecommendation}). Ask about market rate, Column 11 mortgage, banker LTV/DSCR, or say "open map".`,
   };
 }
