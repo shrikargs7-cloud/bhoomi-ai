@@ -123,7 +123,7 @@ def list_curated_sources() -> List[LegalSourceItem]:
             jurisdiction=s["jurisdiction"],
             section=s["section"],
             retrieval_date=s["retrieval_date"],
-            summary=s["summary"],
+            summary="[UNREVIEWED — practitioner validation required] " + s["summary"],
         )
         for s in CURATED_STATUTORY_CORPUS
     ]
@@ -144,6 +144,8 @@ def query_legal_reference(query: str) -> LegalQueryResponse:
     tokens = set(w.strip("?,.;:()[]'\"") for w in q.split() if len(w) >= 2)
     scored = []
     for src in CURATED_STATUTORY_CORPUS:
+        if src.get("review_status") != "reviewed" or not src.get("source_url"):
+            continue
         kw_hits = sum(1 for kw in src["keywords"] if kw in q or kw in tokens)
         title_hits = sum(1 for tok in tokens if len(tok) >= 4 and tok in src["title"].lower())
         score = kw_hits * 2 + title_hits
@@ -157,7 +159,7 @@ def query_legal_reference(query: str) -> LegalQueryResponse:
             abstained=True,
             explanation=(
                 "The procedure or statutory answer for this specific query cannot be established from the "
-                "curated BhoomiAI legal reference corpus (<=15 verified statutory documents). BhoomiAI abstains "
+                "reviewed BhoomiAI legal reference corpus. No uploaded offline snippets have been professionally validated. BhoomiAI abstains "
                 "rather than fabricating sections or case law."
             ),
             jurisdiction="Karnataka / India",

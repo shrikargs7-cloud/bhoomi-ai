@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 
 from sqlalchemy.orm import Session
+from app.core.evidence import evidence_snapshot, review_valid, stable_finding_id
 
 from app.db.models import (
     LandCaseORM,
@@ -19,10 +20,14 @@ from app.db.models import (
     GeoJsonLayerORM,
     WorkflowRunORM,
     AuditLogORM,
+    ProcessingJobORM,
+    RetentionRunORM,
+    utcnow,
 )
-from app.core.auth import new_uuid, seed_default_user
+from app.core.auth import new_uuid, seed_demo_case_owner
 from app.core.normalization import parse_extent_to_acres
 from app.document_processing.parser import parse_and_extract_document
+from app.services.geo_overlap import load_case_layers, run_geo_rules
 from app.models.schemas import (
     LandCase,
     DocumentItem,
@@ -32,13 +37,14 @@ from app.models.schemas import (
     EvidenceRef,
     DiscrepancyFinding,
     ReadinessDimension,
+    RuleExecution,
     WorkflowRunSummary,
     WorkflowStepTrace,
     ReviewDecisionEntry,
     AuditLogEntry,
     ComparableItem,
 )
-from app.workflows.pipeline import execute_case_pipeline, compute_readiness_dimensions
+from app.workflows.pipeline import execute_case_pipeline, compute_readiness_dimensions, apply_assessment_coverage
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 DOCS_DIR = os.path.join(BASE_DIR, "data", "documents")
@@ -69,9 +75,22 @@ def add_audit_log(db: Session, case_orm_id: str, actor_name: str, actor_role: st
     )
 
 
+def current_documents(case_orm: LandCaseORM) -> List[DocumentORM]:
+    """Returns only the live version of each document, oldest upload first.
+
+    Superseded versions are kept in the database for the evidence trail but are
+    excluded from analysis, so a re-upload does not produce findings against
+    both the old and the new copy of the same record.
+    """
+    return sorted(
+        [d for d in case_orm.documents if d.is_current and d.payload_purged_at is None],
+        key=lambda x: x.uploaded_at,
+    )
+
+
 def orm_to_documents(case_orm: LandCaseORM) -> List[DocumentItem]:
     docs: List[DocumentItem] = []
-    for d in sorted(case_orm.documents, key=lambda x: x.uploaded_at):
+    for d in current_documents(case_orm):
         fields: List[ExtractedField] = []
         for f in d.extracted_fields:
             fields.append(
@@ -95,6 +114,7 @@ def orm_to_documents(case_orm: LandCaseORM) -> List[DocumentItem]:
                 id=d.id,
                 filename=d.filename,
                 doc_type=d.doc_type,
+                version=d.version,
                 mime_type=d.mime_type,
                 pages_count=d.pages_count,
                 file_size_kb=max(1, d.file_size_bytes // 1024),
@@ -104,6 +124,7 @@ def orm_to_documents(case_orm: LandCaseORM) -> List[DocumentItem]:
                 extraction_method=d.extraction_method,
                 extracted_fields=fields,
                 ocr_quality_score=d.ocr_quality_score,
+                model_advice=json.loads(d.model_advice_json or "{}"),
                 status=d.status,
                 quality_warning=d.quality_warning,
                 injection_warning=d.injection_warning,
@@ -135,15 +156,27 @@ def orm_to_comparables(case_orm: LandCaseORM) -> List[ComparableItem]:
 
 
 def persist_document(db: Session, case_orm: LandCaseORM, doc_item: DocumentItem, stored_path: str, size_bytes: int, raw_text: str = "") -> DocumentORM:
-    # Replace same-filename document inside case if re-uploaded
-    existing = next((d for d in case_orm.documents if d.filename == doc_item.filename), None)
-    if existing:
-        db.delete(existing)
-        db.flush()
+    """Stores a document as a new version, retaining any document it replaces.
+
+    A re-upload under the same display name supersedes the previous version
+    rather than deleting it: the earlier row keeps its extracted fields and
+    stored file, is marked ``is_current=False`` and points at its replacement.
+    """
+    previous = next(
+        (
+            d
+            for d in case_orm.documents
+            if d.filename == doc_item.filename and d.is_current
+        ),
+        None,
+    )
+    next_version = (previous.version + 1) if previous else 1
 
     d_orm = DocumentORM(
         id=doc_item.id,
         case_id=case_orm.id,
+        version=next_version,
+        is_current=True,
         filename=doc_item.filename,
         stored_path=stored_path,
         doc_type=doc_item.doc_type,
@@ -158,9 +191,29 @@ def persist_document(db: Session, case_orm: LandCaseORM, doc_item: DocumentItem,
         quality_warning=doc_item.quality_warning,
         injection_warning=doc_item.injection_warning,
         raw_text=raw_text,
+        model_advice_json=json.dumps(doc_item.model_advice),
     )
     db.add(d_orm)
     db.flush()
+
+    if previous:
+        previous.is_current = False
+        previous.superseded_by_id = d_orm.id
+        previous.superseded_at = utcnow()
+        add_audit_log(
+            db,
+            case_orm.id,
+            "BhoomiAI Engine",
+            "system",
+            "DOCUMENT_SUPERSEDED",
+            (
+                f"'{previous.filename}' v{previous.version} superseded by v{next_version} "
+                f"({d_orm.id}). Earlier version retained for the evidence trail."
+            ),
+        )
+        db.flush()
+
+    case_orm.last_activity_at = utcnow()
 
     for f in doc_item.extracted_fields:
         db.add(
@@ -190,16 +243,20 @@ def rerun_and_persist_pipeline(db: Session, case_orm: LandCaseORM, actor_name: s
     has_geojson = len(case_orm.geojson_layers) > 0
     verified_comps = sum(1 for c in case_orm.comparables if c.verified)
 
-    # Preserve existing discrepancy review states by rule_id / id
+    fingerprint = evidence_snapshot(docs, load_case_layers(list(case_orm.geojson_layers)))
+    # Reviews are scoped to a stable issue AND an exact current evidence snapshot.
     prev_reviews: Dict[str, Dict[str, Any]] = {}
     for d in case_orm.discrepancies:
-        prev_reviews[d.id] = {
+        previous = {
+            "issue_key": d.issue_key,
+            "evidence_fingerprint": d.evidence_fingerprint,
             "review_status": d.review_status,
             "reviewer_notes": d.reviewer_notes,
             "reviewed_by": d.reviewed_by,
             "reviewed_at": _fmt_dt(d.reviewed_at) if d.reviewed_at else None,
         }
-        prev_reviews[d.rule_id] = prev_reviews[d.id]
+        if d.issue_key:
+            prev_reviews[d.issue_key] = previous
 
     state, readiness, run_summary = execute_case_pipeline(
         case_id=case_orm.case_code,
@@ -209,8 +266,70 @@ def rerun_and_persist_pipeline(db: Session, case_orm: LandCaseORM, actor_name: s
         previous_discrepancy_reviews=prev_reviews,
     )
 
+    # Geometric parcel analysis runs outside the document pipeline because it
+    # works on the case's GeoJSON layers rather than on documents. Its findings
+    # and its execution status join the rest, so a geometry check that could
+    # not run marks the analysis incomplete like any other.
+    geo_findings, geo_status = run_geo_rules(
+        load_case_layers(list(case_orm.geojson_layers)), case_orm.case_code
+    )
+    state.discrepancies = list(state.discrepancies) + geo_findings
+    run_summary.rule_status = list(run_summary.rule_status) + [
+        RuleExecution(**{k: v for k, v in g.items() if k in ("rule_id", "status", "findings", "error", "note")})
+        for g in geo_status
+    ]
+    # A geometry check that FAILED is an execution failure. One with no
+    # GeoJSON layers is merely not assessable: a coverage gap, not a crash.
+    if any(g.get("status") == "failed" for g in geo_status):
+        run_summary.status = "analysis_incomplete"
+
+    # Which rules' silence can be trusted? Only those that were assessed in a
+    # run whose execution succeeded. After a failed / errored / partial run a
+    # missing finding is unconfirmed, so previously known blockers are carried
+    # forward rather than dropped.
+    from app.core.coverage import compute_assessment
+    run_assessment = compute_assessment(run_summary.status, run_summary.rule_status, state.discrepancies)
+    trusted_rules = (
+        {r.rule_id for r in run_summary.rule_status if r.status in ("passed", "findings_detected")}
+        if run_assessment["execution_succeeded"] else set()
+    )
+    current_issues = {f.issue_key for f in state.discrepancies}
+    for previous in case_orm.discrepancies:
+        if previous.issue_key not in current_issues and previous.rule_id not in trusted_rules:
+            state.discrepancies.append(DiscrepancyFinding(
+                id=stable_finding_id(previous.rule_id, previous.issue_key), rule_id=previous.rule_id,
+                issue_key=previous.issue_key, rule_name=previous.rule_name,
+                severity=previous.severity, severity_rationale=previous.severity_rationale,
+                explanation=previous.explanation + " Previously detected; current reassessment is incomplete. The blocker remains unconfirmed.",
+                suggested_next_step=previous.suggested_next_step,
+                fields_compared=json.loads(previous.fields_compared_json),
+                evidence_refs=[EvidenceRef(**e) for e in json.loads(previous.evidence_refs_json)],
+                confidence=previous.confidence,
+                alternative_explanations=json.loads(previous.alternative_explanations_json or "[]"),
+                review_status="pending"))
+            current_issues.add(previous.issue_key)
+    for finding in state.discrepancies:
+        finding.id = stable_finding_id(finding.rule_id, finding.issue_key)
+        finding.evidence_fingerprint = fingerprint
+        prior = prev_reviews.get(finding.issue_key, {})
+        if review_valid(prior, finding.issue_key, fingerprint):
+            for key in ("review_status", "reviewer_notes", "reviewed_by", "reviewed_at"):
+                setattr(finding, key, prior.get(key))
+        elif prior.get("reviewed_by"):
+            add_audit_log(db, case_orm.id, "Evidence gate", "system", "REVIEW_INVALIDATED",
+                          f"Issue {finding.issue_key}: evidence snapshot changed; fresh review required.")
+    # Step approvals (including vanished findings) are invalidated on ANY change.
+    for step in case_orm.resolution_steps:
+        if step.verification_status != "unverified" and step.verified_fingerprint != fingerprint:
+            add_audit_log(db, case_orm.id, "Evidence gate", "system", "RESOLUTION_REVIEW_INVALIDATED",
+                          f"Step {step.id}: {step.verification_status} superseded after evidence changed; previous reviewer {step.verified_by}.")
+            step.verification_status = "unverified"
+            step.verification_notes = "Evidence changed; re-verification required. Prior decision retained in audit history."
+            step.verified_fingerprint = None
+
     # Preserve reviewer-confirmed person resolution statuses
-    prev_persons = {p.normalized_name: p.resolution_status for p in case_orm.persons}
+    prior_snapshot_matches = bool(case_orm.discrepancies) and all(d.evidence_fingerprint == fingerprint for d in case_orm.discrepancies)
+    prev_persons = {p.normalized_name: p.resolution_status for p in case_orm.persons} if prior_snapshot_matches else {}
 
     # Clear derived tables and store fresh pipeline outputs
     for p in list(case_orm.persons):
@@ -264,6 +383,8 @@ def rerun_and_persist_pipeline(db: Session, case_orm: LandCaseORM, actor_name: s
                 id=f"{case_orm.case_code}-{disc.id}",
                 case_id=case_orm.id,
                 rule_id=disc.rule_id,
+                issue_key=disc.issue_key,
+                evidence_fingerprint=fingerprint,
                 rule_name=disc.rule_name,
                 severity=disc.severity,
                 severity_rationale=disc.severity_rationale,
@@ -271,9 +392,12 @@ def rerun_and_persist_pipeline(db: Session, case_orm: LandCaseORM, actor_name: s
                 suggested_next_step=disc.suggested_next_step,
                 fields_compared_json=json.dumps(disc.fields_compared),
                 evidence_refs_json=json.dumps([e.model_dump() for e in disc.evidence_refs]),
+                confidence=disc.confidence,
+                alternative_explanations_json=json.dumps(disc.alternative_explanations),
                 review_status=disc.review_status,
                 reviewer_notes=disc.reviewer_notes,
                 reviewed_by=disc.reviewed_by,
+                reviewed_at=datetime.strptime(disc.reviewed_at, "%Y-%m-%d %H:%M:%S UTC") if disc.reviewed_at else None,
             )
         )
 
@@ -283,12 +407,17 @@ def rerun_and_persist_pipeline(db: Session, case_orm: LandCaseORM, actor_name: s
             case_id=case_orm.id,
             status=run_summary.status,
             trace_json=json.dumps([t.model_dump() for t in run_summary.trace]),
+            rule_status_json=json.dumps([r.model_dump() for r in run_summary.rule_status]),
         )
     )
 
+    case_orm.last_activity_at = utcnow()
     pending = [f for f in state.discrepancies if f.review_status == "pending"]
     if not docs:
         case_orm.status = "awaiting_documents"
+    elif not run_summary.analysis_complete:
+        # Execution did not succeed (failed rule, missing output, worker error).
+        case_orm.status = "analysis_incomplete"
     elif pending or state.low_confidence_fields_count > 0 or state.needs_reupload_count > 0:
         case_orm.status = "ready_for_review"
     else:
@@ -348,6 +477,8 @@ def build_land_case_response(db: Session, case_orm: LandCaseORM) -> LandCase:
         DiscrepancyFinding(
             id=d.id,
             rule_id=d.rule_id,
+            issue_key=d.issue_key or "",
+            evidence_fingerprint=d.evidence_fingerprint,
             rule_name=d.rule_name,
             severity=d.severity,
             severity_rationale=d.severity_rationale,
@@ -355,6 +486,8 @@ def build_land_case_response(db: Session, case_orm: LandCaseORM) -> LandCase:
             suggested_next_step=d.suggested_next_step,
             fields_compared=json.loads(d.fields_compared_json),
             evidence_refs=[EvidenceRef(**ev) for ev in json.loads(d.evidence_refs_json)],
+            confidence=d.confidence,
+            alternative_explanations=json.loads(d.alternative_explanations_json or "[]"),
             review_status=d.review_status,
             reviewer_notes=d.reviewer_notes,
             reviewed_by=d.reviewed_by,
@@ -376,7 +509,13 @@ def build_land_case_response(db: Session, case_orm: LandCaseORM) -> LandCase:
             started_at=_fmt_dt(r.started_at),
             completed_at=_fmt_dt(r.completed_at),
             trace=[WorkflowStepTrace(**t) for t in json.loads(r.trace_json)],
+            rule_status=[
+                RuleExecution(**rs)
+                for rs in json.loads(getattr(r, "rule_status_json", None) or "[]")
+            ],
         )
+
+    readiness = apply_assessment_coverage(readiness, latest_run.rule_status if latest_run else [])
 
     decisions = [
         ReviewDecisionEntry(
@@ -412,6 +551,14 @@ def build_land_case_response(db: Session, case_orm: LandCaseORM) -> LandCase:
         else "Decision support only — NOT legal certification of title, boundaries, mutations, valuation, or loan eligibility."
     )
 
+    from app.core.coverage import compute_assessment
+    assessment = compute_assessment(
+        latest_run.status if latest_run else None,
+        latest_run.rule_status if latest_run else [],
+        discrepancies,
+        jobs_active=any(j.status in ("queued", "running") for j in case_orm.processing_jobs),
+    )
+
     return LandCase(
         case_id=case_orm.case_code,
         case_name=case_orm.case_name,
@@ -431,6 +578,13 @@ def build_land_case_response(db: Session, case_orm: LandCaseORM) -> LandCase:
         discrepancies=discrepancies,
         readiness_dimensions=readiness,
         latest_workflow_run=latest_run,
+        analysis_complete=assessment["execution_succeeded"],
+        coverage_sufficient=assessment["coverage_sufficient"],
+        assessment=assessment,
+        failed_rule_ids=assessment["failed_rule_ids"],
+        # Reported separately from failures: these rules had nothing to read,
+        # which is ordinary and must not present as a broken analysis.
+        not_assessed_rule_ids=assessment["not_assessed_rule_ids"],
         review_decisions=decisions,
         audit_logs=audits,
         status=case_orm.status,
@@ -439,7 +593,7 @@ def build_land_case_response(db: Session, case_orm: LandCaseORM) -> LandCase:
 
 def seed_demo_cases(db: Session, force_reset: bool = False):
     """Seeds BHOOMI-DEMO-001 (4 planted discrepancies) and BHOOMI-CLEAN-002 (0 discrepancies)."""
-    demo_user = seed_default_user(db)
+    demo_user = seed_demo_case_owner(db)
 
     if force_reset:
         for code in ("BHOOMI-DEMO-001", "BHOOMI-CLEAN-002"):

@@ -1,0 +1,31 @@
+name: Validate development increment
+on: [push, pull_request]
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: PYTHONPATH=backend python -m unittest discover -s backend/tests_portable -v
+      - run: PYTHONPATH=backend python -m bhoomibench.validate datasets/smoke
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-kan fonts-noto-core
+      - run: pip install -r backend/requirements.txt
+      - run: PYTHONPATH=backend python backend/scripts/create_demo_documents.py
+      - run: PYTHONPATH=backend python -m pytest backend/tests -v
+        env:
+          BHOOMI_DEMO_MODE: 'true'
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm, cache-dependency-path: webapp/package-lock.json}
+      - run: npm ci && npm run build
+        working-directory: webapp

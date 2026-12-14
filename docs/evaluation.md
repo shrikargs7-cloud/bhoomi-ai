@@ -1,3 +1,5 @@
+> Historical baseline note. Some behavior and metrics below are superseded. See IMPLEMENTATION_STATUS.md and EVALUATION_REPORT.md for this delivery.
+
 # BhoomiAI Evaluation & Stress-Test Report
 
 > **Important Notice**: Every metric reported below was directly measured on synthetic land-record documents and benchmark suites generated in [`backend/scripts/create_demo_documents.py`](../backend/scripts/create_demo_documents.py) and [`backend/scripts/evaluate_stress_benchmarks.py`](../backend/scripts/evaluate_stress_benchmarks.py). Zero figures were fabricated or extrapolated beyond observed outputs.

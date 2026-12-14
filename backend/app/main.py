@@ -3,9 +3,17 @@
 import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm.exc import StaleDataError
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
+from app.core.auth import (
+    assert_safe_startup_config,
+    is_production,
+    seed_admin_user,
+    seed_demo_reviewer,
+)
 from app.core.security import RateLimitMiddleware
 from app.db.database import Base, SessionLocal, engine
 from app.db.repository import seed_demo_cases
@@ -13,9 +21,13 @@ from app.db.repository import seed_demo_cases
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    assert_safe_startup_config()
+    if not is_production():
+        Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        seed_admin_user(db)
+        seed_demo_reviewer(db)
         seed_demo_cases(db, force_reset=False)
     finally:
         db.close()
@@ -25,7 +37,7 @@ async def lifespan(app: FastAPI):
 def _allowed_origins() -> list[str]:
     raw = os.environ.get(
         "BHOOMI_CORS_ORIGINS",
-        "http://127.0.0.1:5173,http://localhost:5173",
+        "http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174",
     )
     return [o.strip() for o in raw.split(",") if o.strip()]
 
@@ -51,3 +63,8 @@ app.include_router(router)
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=True)
+
+
+@app.exception_handler(StaleDataError)
+async def stale_write_handler(request, exc):
+    return JSONResponse(status_code=409, content={"detail": "Case changed during this operation. Reload the current evidence and retry."})

@@ -1,0 +1,49 @@
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial BhoomiAI 12-table schema (SPEC Section 13)
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_jobs_versions_retention, Background processing jobs, document version history, retention bookkeeping
+INFO  [alembic.runtime.migration] Running upgrade 0002_jobs_versions_retention -> 0003_discrepancy_confidence, Discrepancy confidence and alternative explanations
+INFO  [alembic.runtime.migration] Running upgrade 0003_discrepancy_confidence -> 0004_resolution_workflow, Case goals and resolution step progress
+INFO  [alembic.runtime.migration] Running upgrade 0004_resolution_workflow -> 0005_three_layer_status, Issue keys, rule execution status, and three-layer step status
+INFO  [alembic.runtime.migration] Running upgrade 0005_three_layer_status -> 0006_evidence_bound_reviews, Evidence-bound decisions and explicit reviewer assignment.
+upgrade exit 0
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+0006_evidence_bound_reviews (head)
+INFO  Detected added index 'ix_audit_logs_id' on '('id',)'
+INFO  Detected added index 'ix_comparables_id' on '('id',)'
+INFO  Detected added index 'ix_discrepancies_id' on '('id',)'
+INFO  Detected added index 'ix_discrepancies_rule_id' on '('rule_id',)'
+INFO  Detected added index 'ix_documents_id' on '('id',)'
+INFO  Detected added foreign key (superseded_by_id)(id) on table documents
+INFO  Detected added index 'ix_extracted_fields_field_name' on '('field_name',)'
+INFO  Detected added index 'ix_extracted_fields_id' on '('id',)'
+INFO  Detected added index 'ix_geojson_layers_id' on '('id',)'
+INFO  Detected added index 'ix_land_cases_id' on '('id',)'
+INFO  Detected added index 'ix_ownership_events_id' on '('id',)'
+INFO  Detected added index 'ix_persons_id' on '('id',)'
+INFO  Detected added index 'ix_processing_jobs_id' on '('id',)'
+INFO  Detected added index 'ix_resolution_steps_id' on '('id',)'
+INFO  Detected added index 'ix_retention_runs_id' on '('id',)'
+INFO  Detected added index 'ix_review_decisions_id' on '('id',)'
+INFO  Detected added index 'ix_users_id' on '('id',)'
+INFO  Detected added index 'ix_workflow_runs_id' on '('id',)'
+FAILED: New upgrade operations detected: [('add_index', Index('ix_audit_logs_id', Column('id', String(), table=<audit_logs>, primary_key=True, nullable=False)))
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0006_evidence_bound_reviews -> 0005_three_layer_status, Evidence-bound decisions and explicit reviewer assignment.
+INFO  [alembic.runtime.migration] Running downgrade 0005_three_layer_status -> 0004_resolution_workflow, Issue keys, rule execution status, and three-layer step status
+INFO  [alembic.runtime.migration] Running downgrade 0004_resolution_workflow -> 0003_discrepancy_confidence, Case goals and resolution step progress
+INFO  [alembic.runtime.migration] Running downgrade 0003_discrepancy_confidence -> 0002_jobs_versions_retention, Discrepancy confidence and alternative explanations
+INFO  [alembic.runtime.migration] Running downgrade 0002_jobs_versions_retention -> 0001_initial_schema, Background processing jobs, document version history, retention bookkeeping
+INFO  [alembic.runtime.migration] Running downgrade 0001_initial_schema -> , Initial BhoomiAI 12-table schema (SPEC Section 13)
+downgrade exit 0
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, Initial BhoomiAI 12-table schema (SPEC Section 13)
+INFO  [alembic.runtime.migration] Running upgrade 0001_initial_schema -> 0002_jobs_versions_retention, Background processing jobs, document version history, retention bookkeeping
+INFO  [alembic.runtime.migration] Running upgrade 0002_jobs_versions_retention -> 0003_discrepancy_confidence, Discrepancy confidence and alternative explanations
+INFO  [alembic.runtime.migration] Running upgrade 0003_discrepancy_confidence -> 0004_resolution_workflow, Case goals and resolution step progress
+INFO  [alembic.runtime.migration] Running upgrade 0004_resolution_workflow -> 0005_three_layer_status, Issue keys, rule execution status, and three-layer step status
+INFO  [alembic.runtime.migration] Running upgrade 0005_three_layer_status -> 0006_evidence_bound_reviews, Evidence-bound decisions and explicit reviewer assignment.
+re-upgrade exit 0

@@ -14,15 +14,17 @@ import {
   Trash2,
   Activity,
   FolderOpen,
+  ClipboardCheck,
+  Scale,
   UserCheck,
   ExternalLink,
 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
 import {
+  farmerRuleActionTitle,
   translateDimension,
   translateStatus,
 } from '../i18n/strings';
-import { FarmerDashboardView } from '../components/FarmerDashboardView';
 
 const DIMENSION_ROUTE: Record<string, string> = {
   'Document Completeness': '/documents',
@@ -186,31 +188,8 @@ export const DashboardPage: React.FC = () => {
     if (role === 'reviewer') await fetchReviewerQueue();
   };
 
-  if (role === 'farmer') {
-    return <FarmerDashboardView />;
-  }
-
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 lg:px-6 space-y-5">
-      {/* Bank / Officer Quick Launch Banner into Full Bank Underwriting Section */}
-      <div className="rounded-2xl border border-[#123D32]/25 bg-gradient-to-r from-[#123D32] to-[#164E49] px-5 py-3.5 text-white flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#D6A84B]">
-            Bank &amp; Reviewer Mode Active
-          </p>
-          <p className="text-sm font-extrabold">
-            Inspect Collateral Valuation, LTV Eligibility, Legal Scrutiny &amp; Final Sanction Gate
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/bank')}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D6A84B] px-4 py-2 text-xs font-extrabold text-[#123D32] hover:bg-[#e4b759] cursor-pointer"
-        >
-          <span>Open Full Bank Section →</span>
-        </button>
-      </div>
-
       {/* Top Case Header + Balanced 4-Column KPI Strip */}
       <section className="rounded-2xl border border-[#164E49]/15 bg-white p-5 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -348,11 +327,93 @@ export const DashboardPage: React.FC = () => {
         </div>
       </section>
 
-      {/* CROSS-CASE REVIEWER TRIAGE QUEUE */}
-      <section
-        aria-label="Reviewer Cross-Case Queue"
-        className="rounded-2xl border border-[#D6A84B]/50 bg-white p-5 shadow-xs space-y-4"
-      >
+      {/* DUAL-PERSONA SPOTLIGHT: FARMER ACTION GUIDE vs CROSS-CASE REVIEWER TRIAGE QUEUE */}
+      {role === 'farmer' ? (
+        <section
+          aria-label="Farmer Next Steps"
+          className="rounded-2xl border border-[#239B65]/30 bg-white p-5 shadow-xs space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-extrabold text-[#123D32] flex items-center gap-2">
+                <ClipboardCheck className="h-5 w-5 text-[#239B65]" />
+                <span>{t('farmer_checklist_title')}</span>
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">{t('farmer_checklist_sub')}</p>
+            </div>
+            <button
+              onClick={() => navigate('/title-report')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#164E49]/25 bg-[#F7F5EB] px-3 py-1.5 text-xs font-bold text-[#123D32] hover:bg-[#ece7d4] cursor-pointer"
+            >
+              <Scale className="h-3.5 w-3.5 text-[#239B65]" />
+              <span>{t('farmer_legal_help')}</span>
+            </button>
+          </div>
+
+          {activeCase.discrepancies.length === 0 ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-start gap-3">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#239B65] mt-0.5" />
+              <div>
+                <p className="text-sm font-bold text-[#123D32]">{t('farmer_all_clear_title')}</p>
+                <p className="text-xs text-slate-600 mt-1">{t('farmer_all_clear_desc')}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {activeCase.discrepancies.map((disc, idx) => {
+                const firstEv = disc.evidence_refs[0];
+                return (
+                  <div
+                    key={disc.id}
+                    className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-[#fdfcf8] p-4"
+                  >
+                    <div className="flex items-start gap-3 flex-1 min-w-[260px]">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#123D32] text-xs font-extrabold text-[#D6A84B]">
+                        {idx + 1}
+                      </span>
+                      <div>
+                        <p className="text-sm font-bold text-[#123D32]">
+                          {farmerRuleActionTitle(disc.rule_id, lang, disc.rule_name)}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                          {disc.suggested_next_step}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          {disc.explanation}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {firstEv && (
+                        <button
+                          onClick={() =>
+                            openEvidence({
+                              documentId: firstEv.document_id,
+                              documentName: firstEv.document_name,
+                              page: firstEv.page,
+                              highlightBBox: firstEv.bounding_box,
+                              highlightText: firstEv.original_text,
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#239B65] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1b8153] cursor-pointer"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>{t('farmer_view_proof')}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section
+          aria-label="Reviewer Cross-Case Queue"
+          className="rounded-2xl border border-[#D6A84B]/50 bg-white p-5 shadow-xs space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[#123D32] flex items-center gap-2">
@@ -534,6 +595,7 @@ export const DashboardPage: React.FC = () => {
             </div>
           )}
         </section>
+      )}
 
       {/* 6 Readiness Dimensions (SPEC Section 9 — strictly no single averaged score) */}
       <section className="rounded-2xl border border-[#164E49]/15 bg-white p-5 shadow-xs">

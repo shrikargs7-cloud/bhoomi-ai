@@ -17,3 +17,4 @@ pytesseract>=0.3.13
 opencv-python-headless>=4.10.0
 numpy>=1.26.0
 langgraph>=0.2.0
+shapely>=2.0.0

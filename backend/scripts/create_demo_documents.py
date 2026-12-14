@@ -23,7 +23,8 @@ DOCS_DIR = os.path.join(BASE_DIR, "data", "documents")
 CLEAN_DIR = os.path.join(DOCS_DIR, "clean_case")
 EVAL_DIR = os.path.join(BASE_DIR, "data", "eval_suite")
 
-KANNADA_FONT_PATH = "/System/Library/Fonts/Supplemental/Kannada Sangam MN.ttc"
+from app.core.fonts import kannada_font_path
+KANNADA_FONT_PATH = kannada_font_path() or ""
 HAS_KANNADA_FONT = False
 if os.path.exists(KANNADA_FONT_PATH):
     try:

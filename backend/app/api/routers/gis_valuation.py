@@ -6,7 +6,7 @@ import os
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from app.core.auth import get_authorized_case, get_optional_user, new_uuid
+from app.core.auth import get_authorized_case, get_optional_user, new_uuid, require_reviewer
 from app.core.normalization import (
     CENTS_TO_ACRES,
     HECTARES_TO_ACRES,
@@ -72,7 +72,7 @@ def add_comparable(
             extent_acres=extent_acres,
             sale_price_inr=payload.sale_price_inr,
             source_ref=payload.source_ref.strip(),
-            verified=payload.verified,
+            verified=False,
             synthetic=False,
         )
     )
@@ -85,7 +85,7 @@ def add_comparable(
 @router.patch("/comparables/{comp_id}/verify", response_model=ValuationResponse)
 def toggle_verify_comparable(
     comp_id: str,
-    actor: dict = Depends(get_optional_user),
+    actor: dict = Depends(require_reviewer),
     db: Session = Depends(get_db),
 ):
     comp = db.query(ComparableORM).filter(ComparableORM.id == comp_id).first()
@@ -122,6 +122,8 @@ def load_demo_comparables(
     db: Session = Depends(get_db),
 ):
     c_orm = get_authorized_case(case_id, db, actor, require_write=True)
+    if not c_orm.is_public_demo:
+        raise HTTPException(status_code=403, detail="Synthetic layers/comparables belong only in synthetic demo cases")
     for c in list(c_orm.comparables):
         if c.synthetic:
             db.delete(c)
@@ -176,15 +178,20 @@ async def upload_case_geojson(
     db: Session = Depends(get_db),
 ):
     c_orm = get_authorized_case(case_id, db, actor, require_write=True)
-    raw = await file.read()
+    if c_orm.is_public_demo:
+        raise HTTPException(status_code=403, detail="Upload geometry to a private case.")
+    raw = await file.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="GeoJSON exceeds 5 MiB limit")
     try:
         gj = json.loads(raw.decode("utf-8"))
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON / GeoJSON file.")
 
-    for existing in list(c_orm.geojson_layers):
-        db.delete(existing)
-    db.flush()
+    from app.services.geo_overlap import _read
+    _, errors = _read([{"filename": file.filename, "geojson": gj}])
+    if errors:
+        raise HTTPException(status_code=400, detail={"geometry_errors": errors})
 
     fn = os.path.basename(file.filename or "parcel.geojson")
     db.add(
@@ -210,10 +217,8 @@ def load_demo_geojson(
     db: Session = Depends(get_db),
 ):
     c_orm = get_authorized_case(case_id, db, actor, require_write=True)
-    for existing in list(c_orm.geojson_layers):
-        db.delete(existing)
-    db.flush()
-
+    if not c_orm.is_public_demo:
+        raise HTTPException(status_code=403, detail="Synthetic layers/comparables belong only in synthetic demo cases")
     gj = get_synthetic_demo_geojson(c_orm.survey_number or "84/1")
     desc = f"Synthetic Demo GeoJSON for Survey {c_orm.survey_number or '84/1'} (Demo Only — NOT Survey Record)"
     db.add(
@@ -262,3 +267,25 @@ def convert_extent_tool(payload: ExtentConvertRequest):
         sqft=round(acres / SQFT_TO_ACRES, 1),
         canonical_karnataka=format_extent(acres) if acres > 0 else "0-0 (0 acres 0 guntas)",
     )
+
+
+@router.get("/cases/{case_id}/gis/overlaps")
+def get_overlaps(case_id: str, actor: dict = Depends(get_optional_user), db: Session = Depends(get_db)):
+    from app.services.geo_overlap import analyse_overlaps, load_case_layers
+    case = get_authorized_case(case_id, db, actor)
+    return analyse_overlaps(load_case_layers(list(case.geojson_layers)))
+
+
+@router.get("/cases/{case_id}/gis/export")
+def export_geojson(case_id: str, actor: dict = Depends(get_optional_user), db: Session = Depends(get_db)):
+    from fastapi.responses import JSONResponse
+    from app.services.geo_overlap import load_case_layers
+    case = get_authorized_case(case_id, db, actor)
+    features=[]
+    for layer in load_case_layers(list(case.geojson_layers)):
+        gj=layer["geojson"]
+        items=gj.get("features",[]) if gj.get("type")=="FeatureCollection" else [gj] if gj.get("type")=="Feature" else [{"type":"Feature","geometry":gj,"properties":{}}]
+        for item in items:
+            item={**item,"properties":{**(item.get("properties") or {}),"source_layer_id":layer["id"]}}
+            features.append(item)
+    return JSONResponse({"type":"FeatureCollection","features":features},headers={"Content-Disposition":f'attachment; filename="{case.case_code}_geometry.geojson"'})

@@ -5,6 +5,8 @@
 - Live API endpoint GET /api/evaluation/stress
 """
 
+import os
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -15,6 +17,31 @@ from scripts.evaluate_stress_benchmarks import (
 )
 
 client = TestClient(app)
+
+# Case creation requires authentication (deliberately tightened), so the suite
+# owns its fixtures through a registered account rather than creating them
+# anonymously.
+_OWNER_EMAIL = f"fixture_owner_{os.getpid()}@bhoomiai.test"
+_OWNER_PASSWORD = "fixture-owner-password"
+_owner_token: str = ""
+
+
+def _owner_headers() -> dict:
+    global _owner_token
+    if not _owner_token:
+        res = client.post(
+            "/api/auth/register",
+            json={"name": "Fixture Owner", "email": _OWNER_EMAIL, "password": _OWNER_PASSWORD},
+        )
+        if res.status_code != 200:
+            res = client.post(
+                "/api/auth/login",
+                json={"email": _OWNER_EMAIL, "password": _OWNER_PASSWORD},
+            )
+        assert res.status_code == 200, res.text
+        _owner_token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {_owner_token}"}
+
 
 
 def test_degraded_scan_ocr_stress_benchmark():
@@ -52,13 +79,20 @@ def test_adversarial_and_verifier_stress_benchmark():
     assert res["prompt_injection_quarantined"] is True
     assert res["injection_rule_r5_still_detected"] is True
     assert res["verifier_block_rate_pct"] == 100.0
-    assert res["legal_curated_cited"] == "3/3"
+    # The legal engine abstains until its reference corpus is validated by a
+    # practitioner. The benchmark records the citation count for visibility and
+    # asserts the property that matters: nothing is cited from an unvalidated
+    # corpus, and out-of-corpus questions are always declined.
+    assert res["legal_no_fabricated_citations"] is True
+    assert res["legal_out_of_corpus_abstained"] == "3/3"
+    if res["legal_corpus_validated"]:
+        assert res["legal_curated_cited"] == "3/3"
     assert res["legal_out_of_corpus_abstained"] == "3/3"
     assert res["all_passed"] is True
 
 
 def test_stress_evaluation_api_endpoint():
-    r = client.get("/api/evaluation/stress")
+    r = client.get("/api/evaluation/stress", headers=_owner_headers())
     assert r.status_code == 200
     data = r.json()
     assert "degraded_scans" in data

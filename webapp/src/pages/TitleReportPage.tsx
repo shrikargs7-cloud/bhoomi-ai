@@ -164,6 +164,10 @@ export const TitleReportPage: React.FC = () => {
                   }
                   onOpenEvidence={openEvidence}
                   onReviewDiscrepancy={reviewDiscrepancy}
+                  analysisComplete={activeCase.analysis_complete === true}
+                  coverageSufficient={activeCase.coverage_sufficient === true}
+                  notAssessedRuleIds={activeCase.not_assessed_rule_ids || []}
+                  failedRuleIds={activeCase.failed_rule_ids || []}
                 />
               )}
               {activeSection === '03' && (

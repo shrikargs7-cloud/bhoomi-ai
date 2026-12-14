@@ -3,7 +3,7 @@ Typed contracts for Auth, Cases, Documents, Extracted Fields, Ownership Graph,
 Discrepancies, Workflow Trace, Comparables/Valuation, GIS QA, and Legal Reference.
 """
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 
 
@@ -11,8 +11,13 @@ from pydantic import BaseModel, Field
 class UserRegisterRequest(BaseModel):
     email: str
     name: str
-    password: str = Field(min_length=6)
-    role: str = "farmer"  # farmer | reviewer
+    password: str = Field(min_length=10)
+    # No role field: self-registration always creates a farmer. Reviewer and
+    # admin roles are assigned by an administrator.
+
+
+class UserRoleUpdateRequest(BaseModel):
+    role: str  # farmer | reviewer | admin
 
 
 class UserLoginRequest(BaseModel):
@@ -54,6 +59,7 @@ class DocumentItem(BaseModel):
     id: str
     filename: str
     doc_type: str
+    version: int = 1
     mime_type: str = "application/pdf"
     pages_count: int
     file_size_kb: int
@@ -62,6 +68,7 @@ class DocumentItem(BaseModel):
     language: str = "English"
     extraction_method: str = "PyMuPDF Digital Layout"
     extracted_fields: List[ExtractedField] = []
+    model_advice: Dict[str, Any] = {}
     ocr_quality_score: float = 0.95
     status: str = "extracted"
     quality_warning: Optional[str] = None
@@ -114,6 +121,14 @@ class OwnershipGraphResponse(BaseModel):
 class DiscrepancyFinding(BaseModel):
     id: str
     rule_id: str
+    # Stable identity for the specific underlying issue, not the rule category.
+    # Two mortgages are two issues under R8, so remediation progress recorded
+    # against one cannot be inherited by the other. Derived from the entities
+    # the finding is about (registration number, survey number, parties), so it
+    # survives re-analysis while the issue itself persists.
+    issue_key: str = ""
+    evidence_fingerprint: str = ""
+    rule_version: str = "2.0-screening"
     rule_name: str
     severity: str
     severity_rationale: str = ""
@@ -121,6 +136,14 @@ class DiscrepancyFinding(BaseModel):
     suggested_next_step: str
     fields_compared: Dict[str, Any]
     evidence_refs: List[EvidenceRef]
+    # How strongly the evidence supports the finding, 0.0-1.0. This is the
+    # rule's own stated confidence given which inputs were available and how
+    # exact the match was; it is not a model probability.
+    confidence: float = 1.0
+    # Legitimate explanations a reviewer should rule out before treating the
+    # finding as a defect. Required by every rule: a finding with no stated
+    # alternative reads as an accusation.
+    alternative_explanations: List[str] = []
     review_status: str = "pending"
     reviewer_notes: Optional[str] = None
     reviewed_by: Optional[str] = None
@@ -146,12 +169,49 @@ class WorkflowStepTrace(BaseModel):
     conditional_branch: Optional[str] = None
 
 
+class RuleExecution(BaseModel):
+    """Whether one rule actually ran, so a skipped check is never invisible."""
+
+    rule_id: str
+    status: str  # passed | findings_detected | not_assessable | failed
+    note: Optional[str] = None
+    findings: int = 0
+    error: Optional[str] = None
+
+
 class WorkflowRunSummary(BaseModel):
     id: str
     status: str
     started_at: str
     completed_at: str
     trace: List[WorkflowStepTrace]
+    rule_status: List[RuleExecution] = []
+
+    @property
+    def assessment(self) -> dict:
+        from app.core.coverage import compute_assessment
+        return compute_assessment(self.status, self.rule_status)
+
+    @property
+    def analysis_complete(self) -> bool:
+        """EXECUTION success only (kept for API compatibility).
+
+        True only when the workflow completed cleanly with every required rule
+        result present. It says nothing about evidence coverage: a rule that was
+        ``not_assessable`` did not fail, but did not look at the case either.
+        Read ``coverage_sufficient`` / ``assessment.coverage`` for that. An empty
+        rule list, a failed rule, a missing rule or ``completed_with_errors``
+        is never a success.
+        """
+        return self.assessment["execution_succeeded"]
+
+    @property
+    def failed_rules(self) -> List[str]:
+        return [r.rule_id for r in self.rule_status if r.status == "failed"]
+
+    @property
+    def not_assessed_rules(self) -> List[str]:
+        return [r.rule_id for r in self.rule_status if r.status == "not_assessable"]
 
 
 class ReviewDecisionEntry(BaseModel):
@@ -222,6 +282,17 @@ class LandCase(BaseModel):
     discrepancies: List[DiscrepancyFinding] = []
     readiness_dimensions: List[ReadinessDimension] = []
     latest_workflow_run: Optional[WorkflowRunSummary] = None
+    # True only when every rule ran. A clean register from an incomplete
+    # analysis is the most misleading output this system can produce, so the
+    # flag travels with the case rather than living only in the run trace.
+    # EXECUTION success only; see ``assessment`` for the four separate layers.
+    analysis_complete: bool = False
+    coverage_sufficient: bool = False
+    assessment: Dict[str, Any] = {}
+    failed_rule_ids: List[str] = []
+    # Rules whose inputs were absent. Not a failure: reported so a reader can
+    # see what the result does and does not cover.
+    not_assessed_rule_ids: List[str] = []
     review_decisions: List[ReviewDecisionEntry] = []
     audit_logs: List[AuditLogEntry] = []
     status: str = "ready_for_review"
@@ -237,7 +308,8 @@ class FieldCorrectionRequest(BaseModel):
 
 class DiscrepancyReviewRequest(BaseModel):
     discrepancy_id: str
-    decision: str  # approved | rejected | escalated | pending
+    decision: Literal["approved", "rejected", "escalated", "pending"]
+    evidence_fingerprint: str
     reviewer_notes: Optional[str] = None
 
 

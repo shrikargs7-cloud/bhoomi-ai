@@ -7,12 +7,8 @@ import {
   GitBranch,
   MapPin,
   Calculator,
-  Landmark,
   ChevronDown,
   Plus,
-  Download,
-  UserCheck,
-  User,
   Globe,
   LogIn,
   LogOut,
@@ -23,21 +19,39 @@ import {
   Sprout,
   Search,
   Check,
+  FileCheck,
+  Cpu,
+  Target,
+  TrendingUp,
+  Mic,
+  RefreshCw,
 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
 import { DocumentEvidenceModal } from './DocumentEvidenceModal';
+import { KisanVoiceAssistantModal } from './KisanVoiceAssistantModal';
+
+const AUDIT_SUB_ITEMS = [
+  { to: '/gis', label: 'Satellite Map', icon: MapPin },
+  { to: '/documents', label: 'Documents & OCR', icon: FileText },
+  { to: '/title-report', label: 'Title Audit (R1–R16)', icon: FileCheck },
+  { to: '/evidence-studio', label: 'OCR Studio', icon: FileSearch },
+  { to: '/ownership', label: 'Ownership Tree', icon: GitBranch },
+  { to: '/resolve', label: 'Fix Issues', icon: Target },
+  { to: '/adversarial', label: 'Fraud Sandbox', icon: ShieldAlert },
+  { to: '/lab', label: 'AI Model Lab', icon: Cpu },
+  { to: '/overview', label: 'Executive Overview', icon: LayoutDashboard },
+  { to: '/landing', label: 'Public Site', icon: Globe },
+];
 
 export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const navigate = useNavigate();
   const location = useLocation();
+  const navigate = useNavigate();
   const {
     activeCaseId,
     activeCase,
     casesList,
     selectCase,
     createCase,
-    role,
-    setRole,
     lang,
     setLang,
     t,
@@ -45,19 +59,21 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
     loginUser,
     registerUser,
     logoutUser,
-    downloadReadinessPdf,
     toast,
+    apiStatus,
+    checkApiHealth,
+    refreshCase,
   } = useBhoomi();
 
   const [caseMenuOpen, setCaseMenuOpen] = useState(false);
   const [caseSearch, setCaseSearch] = useState('');
+  const [showGlobalVoice, setShowGlobalVoice] = useState(false);
   const caseMenuRef = useRef<HTMLDivElement>(null);
 
   const [showNewCaseModal, setShowNewCaseModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
-  // New case form state
   const [ncName, setNcName] = useState('');
   const [ncSurvey, setNcSurvey] = useState('');
   const [ncVillage, setNcVillage] = useState('');
@@ -66,10 +82,9 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ncDistrict, setNcDistrict] = useState('');
   const [ncConsent, setNcConsent] = useState(false);
 
-  // Auth form state
-  const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPass, setAuthPass] = useState('');
+  const [authName, setAuthName] = useState('');
   const [authRole, setAuthRole] = useState<'farmer' | 'reviewer'>('farmer');
 
   useEffect(() => {
@@ -88,38 +103,6 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
       document.removeEventListener('keydown', onKeyDown);
     };
   }, []);
-
-  const navItems =
-    role === 'farmer'
-      ? [
-          { to: '/', label: t('nav_dashboard'), icon: LayoutDashboard, end: true },
-          { to: '/documents', label: t('nav_documents'), icon: FileText },
-          { to: '/ownership', label: t('nav_ownership'), icon: GitBranch },
-          { to: '/bank', label: t('nav_bank'), icon: Landmark },
-        ]
-      : [
-          { to: '/bank', label: t('nav_bank'), icon: Landmark, end: true },
-          { to: '/title-report', label: t('nav_report'), icon: FileSearch },
-          { to: '/documents', label: t('nav_documents'), icon: FileText },
-          { to: '/ownership', label: t('nav_ownership'), icon: GitBranch },
-          { to: '/gis', label: t('nav_gis'), icon: MapPin },
-          { to: '/valuation', label: t('nav_valuation'), icon: Calculator },
-        ];
-
-  const handleSwitchToFarmer = () => {
-    setRole('farmer');
-    const farmerSafe = ['/', '/documents', '/ownership'];
-    if (!farmerSafe.includes(location.pathname)) {
-      navigate('/');
-    }
-  };
-
-  const handleSwitchToBank = () => {
-    setRole('reviewer');
-    if (location.pathname === '/') {
-      navigate('/bank');
-    }
-  };
 
   const handleCreateCaseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,96 +141,111 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const pendingDiscs =
-    activeCase?.discrepancies.filter((d) => d.review_status === 'pending').length || 0;
+  const path = location.pathname;
+  const isFarmerMode = path === '/' || path === '/kisan';
+  const isBankerMode = path === '/finance' || path === '/valuation' || path === '/simple-cma';
+  const isAuditMode = !isFarmerMode && !isBankerMode;
+
+  const pendingDiscs = activeCase?.discrepancies.filter((d) => d.review_status !== 'resolved').length || 0;
 
   const filteredCases = casesList.filter((c) => {
-    const q = caseSearch.trim().toLowerCase();
-    if (!q) return true;
+    if (!caseSearch.trim()) return true;
+    const q = caseSearch.toLowerCase();
     return (
       c.case_id.toLowerCase().includes(q) ||
       c.case_name.toLowerCase().includes(q) ||
-      c.village.toLowerCase().includes(q) ||
-      c.survey_number.toLowerCase().includes(q)
+      (c.survey_number && c.survey_number.toLowerCase().includes(q)) ||
+      (c.village && c.village.toLowerCase().includes(q))
     );
   });
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F5EB] text-[#132520]">
-      {/* Persistent Statutory & Synthetic Data Notice */}
-      <div className="bg-[#D6A84B]/20 border-b border-[#D6A84B]/40 px-4 py-1 text-center text-[11px] font-semibold text-[#123D32] flex items-center justify-center gap-1.5">
-        <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-[#9a6b13]" />
-        <span className="truncate">
-          {activeCase?.synthetic !== false ? t('synthetic_banner') : t('real_banner')}
-        </span>
-      </div>
+    <div className="min-h-screen bg-[#f8fafc] flex flex-col font-sans text-slate-900 antialiased">
+      {/* CALM, AIRY ROLE-FIRST TOP NAVIGATION BAR */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          {/* Left: Brand Logo */}
+          <NavLink to="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-xs">
+              <Sprout className="h-5 w-5" />
+            </div>
+            <div className="hidden sm:block">
+              <span className="text-base font-extrabold tracking-tight text-slate-900 block leading-none">
+                Bhoomi<span className="text-emerald-700">AI</span>
+              </span>
+              <span className="text-[10px] font-medium text-slate-500 block mt-0.5">
+                Direct Land &amp; Credit Intelligence
+              </span>
+            </div>
+          </NavLink>
 
-      {/* Crisp 56px Single-Row Header */}
-      <header className="sticky top-0 z-40 border-b border-[#164E49] bg-[#123D32] text-white shadow-md">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-4">
-          {/* Left: Brand + Custom Searchable Case Switcher Popover */}
+          {/* Center: 3 Clear Role Mode Pills */}
+          <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => navigate('/kisan')}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                isFarmerMode ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Farmer (Buy &amp; Sell)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/finance')}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                isBankerMode ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span>Banker (Credit &amp; Risk)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/gis')}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                isAuditMode ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>Map &amp; AI Audit</span>
+            </button>
+          </nav>
+
+          {/* Right: Compact Parcel Switcher, Language, Voice AI, API Status & Auth */}
           <div className="flex items-center gap-2 shrink-0">
-            <NavLink to="/" className="flex items-center gap-2 shrink-0">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#239B65] text-white shadow-xs ring-1 ring-white/20">
-                <Sprout className="h-4 w-4" />
-              </div>
-              <div className="hidden sm:block leading-none">
-                <span className="text-sm font-extrabold tracking-tight text-white">
-                  {t('brand')}
-                </span>
-                <p className="hidden 2xl:block text-[9px] font-medium text-emerald-200/80 mt-0.5">
-                  {t('tagline')}
-                </p>
-              </div>
-            </NavLink>
-
-            {/* Custom Searchable Case Switcher (zero native select double-caret) */}
+            {/* Compact Parcel Switcher */}
             <div ref={caseMenuRef} className="relative">
               <button
                 type="button"
-                aria-label="Switch Active Land Case"
-                aria-expanded={caseMenuOpen}
                 onClick={() => setCaseMenuOpen((o) => !o)}
-                className="flex items-center gap-1.5 rounded-lg bg-[#164E49] px-2 py-1.5 text-xs font-semibold text-white ring-1 ring-white/20 hover:bg-[#1c615b] transition cursor-pointer"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-800 transition cursor-pointer"
               >
-                <span className="max-w-[130px] truncate font-mono text-[11px]">
-                  {activeCaseId}
+                <span className="truncate max-w-[90px] sm:max-w-[130px]">
+                  Sy {activeCase?.survey_number || '84/1'}
                 </span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                    pendingDiscs > 0
-                      ? 'bg-[#D6A84B] text-[#123D32]'
-                      : 'bg-emerald-500/25 text-emerald-200'
-                  }`}
-                >
-                  {pendingDiscs}
-                </span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 text-emerald-200 transition-transform ${
-                    caseMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-500 transition-transform ${caseMenuOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {caseMenuOpen && (
-                <div className="absolute left-0 top-full mt-2 w-80 rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl ring-1 ring-black/5 overflow-hidden z-50">
-                  <div className="border-b border-slate-100 p-2.5 bg-[#F7F5EB]">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#164E49] mb-1.5">
-                      {t('switch_case')} ({casesList.length})
-                    </p>
+                <div className="absolute right-0 top-full mt-2 w-72 rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl overflow-hidden z-50">
+                  <div className="border-b border-slate-100 p-2.5 bg-slate-50">
                     <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
                       <Search className="h-3.5 w-3.5 text-slate-400" />
                       <input
                         autoFocus
                         value={caseSearch}
                         onChange={(e) => setCaseSearch(e.target.value)}
-                        placeholder={t('search_cases')}
+                        placeholder="Search survey or case..."
                         className="w-full text-xs text-slate-800 placeholder-slate-400 focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 text-xs">
                     {filteredCases.map((c) => {
                       const isSel = c.case_id === activeCaseId;
                       return (
@@ -259,220 +257,145 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                             setCaseMenuOpen(false);
                             setCaseSearch('');
                           }}
-                          className={`flex w-full items-start justify-between gap-2 p-2.5 text-left transition cursor-pointer ${
-                            isSel ? 'bg-emerald-50/70' : 'hover:bg-slate-50'
+                          className={`flex w-full items-start justify-between p-2.5 text-left transition cursor-pointer ${
+                            isSel ? 'bg-emerald-50 text-emerald-950 font-bold' : 'hover:bg-slate-50'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-[11px] font-bold text-[#123D32]">
-                                {c.case_id}
-                              </span>
-                              {c.synthetic && (
-                                <span className="rounded bg-[#D6A84B]/20 px-1 py-0.2 text-[9px] font-bold text-[#7c5308]">
-                                  Demo
-                                </span>
-                              )}
-                            </div>
-                            <p className="truncate text-xs font-semibold text-slate-800 mt-0.5">
-                              {c.case_name}
-                            </p>
-                            <p className="text-[10px] text-slate-500">
-                              {c.village || c.district || 'Karnataka'} • Sy {c.survey_number || 'N/A'} •{' '}
-                              {c.documents_count} docs
-                            </p>
-                          </div>
-                          <div className="flex flex-col items-end gap-1 shrink-0">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                c.discrepancies_count > 0
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-emerald-100 text-emerald-800'
-                              }`}
-                            >
-                              {c.discrepancies_count} issues
+                          <div>
+                            <span className="font-mono text-[11px] block">
+                              Sy {c.survey_number || 'N/A'} · {c.case_id}
                             </span>
-                            {isSel && <Check className="h-3.5 w-3.5 text-[#239B65]" />}
+                            <span className="text-[10px] text-slate-500 font-normal">{c.case_name}</span>
                           </div>
+                          {isSel && <Check className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />}
                         </button>
                       );
                     })}
-                    {filteredCases.length === 0 && (
-                      <p className="p-4 text-center text-xs text-slate-400">
-                        No matching cases found.
-                      </p>
-                    )}
                   </div>
 
-                  <div className="border-t border-slate-100 bg-slate-50 p-2">
+                  <div className="border-t border-slate-100 p-2 bg-slate-50">
                     <button
                       type="button"
                       onClick={() => {
                         setCaseMenuOpen(false);
                         setShowNewCaseModal(true);
                       }}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#123D32] py-1.5 text-xs font-bold text-white hover:bg-[#164E49] cursor-pointer"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 py-2 text-xs font-bold text-white hover:bg-emerald-800 transition cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5 text-[#D6A84B]" />
-                      <span>{t('new_case_full')}</span>
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Create New Case</span>
                     </button>
                   </div>
                 </div>
               )}
             </div>
-          </div>
 
-          {/* Center: Single-Line Navigation Tabs on xl+ */}
-          <nav className="hidden xl:flex items-center gap-0.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => {
-                    if (item.to === '/bank') setRole('reviewer');
-                  }}
-                  className={({ isActive }) =>
-                    `flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11.5px] font-semibold transition ${
-                      isActive
-                        ? 'bg-[#239B65] text-white shadow-xs'
-                        : 'text-emerald-100/85 hover:bg-white/10 hover:text-white'
-                    }`
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{item.label}</span>
-                  {item.to === '/title-report' && pendingDiscs > 0 && (
-                    <span className="rounded-full bg-[#D6A84B] px-1.5 py-0.2 text-[10px] font-extrabold text-[#123D32]">
-                      {pendingDiscs}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
-          </nav>
-
-          {/* Right: Segmented Role Switcher, Language, Auth, Export PDF */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Compact Segmented Role Switcher */}
-            <div
-              role="group"
-              aria-label="Perspective Role"
-              className="flex items-center rounded-lg bg-[#0d2c24] p-0.5 ring-1 ring-white/15 text-[11px] font-bold"
+            {/* Voice AI Trigger */}
+            <button
+              type="button"
+              onClick={() => setShowGlobalVoice(true)}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 transition cursor-pointer"
+              title="Open BhoomiAI Free Voice Assistant"
             >
-              <button
-                type="button"
-                onClick={handleSwitchToFarmer}
-                className={`flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${
-                  role === 'farmer'
-                    ? 'bg-[#239B65] text-white shadow-2xs'
-                    : 'text-emerald-200/80 hover:text-white'
-                }`}
-                title="Simple Farmer & Landowner guidance view"
-              >
-                <User className="h-3 w-3" />
-                <span className="hidden sm:inline">{t('role_farmer')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSwitchToBank}
-                className={`flex items-center gap-1 rounded-md px-2 py-1 transition cursor-pointer ${
-                  role === 'reviewer'
-                    ? 'bg-[#D6A84B] text-[#123D32] shadow-2xs'
-                    : 'text-emerald-200/80 hover:text-white'
-                }`}
-                title="Bank Underwriting, Collateral & Reviewer portal"
-              >
-                <UserCheck className="h-3 w-3" />
-                <span className="hidden sm:inline">{t('role_reviewer')}</span>
-              </button>
-            </div>
+              <Mic className="w-3.5 h-3.5" />
+              <span>Voice</span>
+            </button>
 
-            {/* EN / ಕನ್ನಡ Toggle */}
+            {/* EN / ಕನ್ನಡ Switch */}
             <button
               type="button"
               onClick={() => setLang(lang === 'en' ? 'kn' : 'en')}
-              className="flex items-center gap-1 rounded-lg bg-[#164E49] px-2 py-1.5 text-[11px] font-bold text-emerald-100 ring-1 ring-white/15 hover:bg-white/10 cursor-pointer"
-              title="Toggle English / Kannada UI"
+              className="hidden md:inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer"
+              title="Switch Language"
             >
-              <Globe className="h-3.5 w-3.5 text-[#D6A84B]" />
+              <Globe className="w-3.5 h-3.5 text-emerald-700" />
               <span>{lang === 'en' ? 'ಕನ್ನಡ' : 'EN'}</span>
             </button>
 
-            {/* Auth Button */}
+            {/* Subtle API Health Dot / Reconnect */}
+            {apiStatus === 'online' ? (
+              <span
+                className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-800"
+                title="Backend API Connected"
+              >
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Live</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await checkApiHealth();
+                  if (ok) await refreshCase();
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100 transition cursor-pointer"
+              >
+                <RefreshCw className={`h-3 w-3 ${apiStatus === 'checking' ? 'animate-spin' : ''}`} />
+                <span>Reconnect</span>
+              </button>
+            )}
+
+            {/* Auth Toggle */}
             {user ? (
               <button
                 type="button"
                 onClick={logoutUser}
-                className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-emerald-100 hover:bg-white/20 cursor-pointer"
-                title={`${user.email} (${t('sign_out')})`}
+                className="hidden md:inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer"
+                title={`Signed in as ${user.name}`}
               >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden md:inline max-w-[70px] truncate">
-                  {user.name.split(' ')[0]}
-                </span>
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign out</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setShowAuthModal(true)}
-                className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-white/20 cursor-pointer"
-                title={t('sign_in')}
+                className="hidden md:inline-flex items-center gap-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{t('sign_in')}</span>
+                <LogIn className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Sign in</span>
               </button>
             )}
-
-            {/* Single Persistent Export PDF Primary CTA */}
-            <button
-              type="button"
-              onClick={downloadReadinessPdf}
-              className="flex items-center gap-1.5 rounded-lg bg-[#239B65] px-2.5 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-[#1d8556] transition cursor-pointer whitespace-nowrap"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t('export_pdf')}</span>
-            </button>
           </div>
         </div>
 
-        {/* Clean Responsive Secondary Nav Strip for < xl viewports */}
-        <nav className="flex xl:hidden items-center gap-1 overflow-x-auto border-t border-white/10 bg-[#0f332a] px-3 py-1.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={() => {
-                  if (item.to === '/bank') setRole('reviewer');
-                }}
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    isActive
-                      ? 'bg-[#239B65] text-white'
-                      : 'text-emerald-100/80 hover:bg-white/10 hover:text-white'
-                  }`
-                }
-              >
-                <Icon className="h-3 w-3 shrink-0" />
-                <span>{item.label}</span>
-                {item.to === '/title-report' && pendingDiscs > 0 && (
-                  <span className="rounded-full bg-[#D6A84B] px-1.5 text-[9px] font-extrabold text-[#123D32]">
-                    {pendingDiscs}
-                  </span>
-                )}
-              </NavLink>
-            );
-          })}
-        </nav>
+        {/* CONTEXTUAL SUB-NAV: ONLY SHOWN IN "Map & AI Audit" MODE SO FARMERS NEVER GET DISTRACTED */}
+        {isAuditMode && (
+          <div className="bg-slate-50 border-t border-slate-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-1.5 overflow-x-auto">
+              {AUDIT_SUB_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={({ isActive }) =>
+                      `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                        isActive
+                          ? 'bg-white text-emerald-800 border border-emerald-200 shadow-2xs font-bold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                      }`
+                    }
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{item.label}</span>
+                    {item.to === '/title-report' && pendingDiscs > 0 && (
+                      <span className="rounded-full bg-amber-400 px-1.5 text-[10px] font-extrabold text-slate-900">
+                        {pendingDiscs}
+                      </span>
+                    )}
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Main Page Content */}
-      <main className="flex-1">{children}</main>
+      {/* Main Content Area */}
+      <main className="flex-1 px-4 sm:px-6 py-6 md:py-8 max-w-7xl w-full mx-auto">
+        {children}
+      </main>
 
       {/* Global Toast */}
       {toast && (
@@ -481,21 +404,21 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
             toast.type === 'err'
               ? 'bg-rose-800 ring-rose-500'
               : toast.type === 'warn'
-              ? 'bg-amber-800 ring-amber-400'
-              : 'bg-[#123D32] ring-[#239B65]'
+                ? 'bg-amber-800 ring-amber-400'
+                : 'bg-emerald-900 ring-emerald-500'
           }`}
         >
           {toast.type === 'ok' ? (
-            <CheckCircle2 className="h-4 w-4 text-[#239B65]" />
+            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           ) : (
-            <AlertTriangle className="h-4 w-4 text-[#D6A84B]" />
+            <AlertTriangle className="h-4 w-4 text-amber-300" />
           )}
           <span>{toast.msg}</span>
         </div>
       )}
 
-      {/* Global Document Evidence & Correction Modal */}
       <DocumentEvidenceModal />
+      <KisanVoiceAssistantModal isOpen={showGlobalVoice} onClose={() => setShowGlobalVoice(false)} />
 
       {/* Create New Case Modal */}
       {showNewCaseModal && (
@@ -508,8 +431,9 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-[#123D32]">{t('new_case_full')}</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('new_case_full')}</h3>
               <button
+                type="button"
                 onClick={() => setShowNewCaseModal(false)}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
@@ -524,7 +448,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   value={ncName}
                   onChange={(e) => setNcName(e.target.value)}
                   placeholder="e.g. Doddaballapur Survey 45/2 Purchase Check"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[#239B65] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -535,7 +459,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                     value={ncSurvey}
                     onChange={(e) => setNcSurvey(e.target.value)}
                     placeholder="e.g. 45/2"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[#239B65] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -544,7 +468,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                     value={ncVillage}
                     onChange={(e) => setNcVillage(e.target.value)}
                     placeholder="Village name"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[#239B65] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
               </div>
@@ -554,7 +478,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   <input
                     value={ncHobli}
                     onChange={(e) => setNcHobli(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:border-[#239B65] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -562,7 +486,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   <input
                     value={ncTaluk}
                     onChange={(e) => setNcTaluk(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:border-[#239B65] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -570,16 +494,16 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   <input
                     value={ncDistrict}
                     onChange={(e) => setNcDistrict(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:border-[#239B65] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
               </div>
-              <label className="flex items-start gap-2 rounded-lg bg-[#F7F5EB] p-2.5 text-[11px] text-slate-700 border border-slate-200 cursor-pointer">
+              <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-700 border border-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={ncConsent}
                   onChange={(e) => setNcConsent(e.target.checked)}
-                  className="mt-0.5 accent-[#239B65]"
+                  className="mt-0.5 accent-emerald-600"
                 />
                 <span>
                   I grant informed consent (DPDP Act 2023) if external Vision-LLM extraction is needed; otherwise keep all parsing 100% local.
@@ -595,7 +519,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#239B65] px-4 py-1.5 font-bold text-white hover:bg-[#1d8556] cursor-pointer"
+                  className="rounded-lg bg-emerald-700 px-4 py-1.5 font-bold text-white hover:bg-emerald-800 cursor-pointer"
                 >
                   Create Case
                 </button>
@@ -605,7 +529,7 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
         </div>
       )}
 
-      {/* Auth Login / Register Modal */}
+      {/* Auth Modal */}
       {showAuthModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
@@ -616,20 +540,17 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-[#123D32]">
-                {authMode === 'login' ? 'Sign In to BhoomiAI' : 'Register Private Account'}
+              <h3 className="text-base font-bold text-slate-900">
+                {authMode === 'login' ? t('sign_in') : 'Register Account'}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowAuthModal(false)}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-slate-500">
-              Demo officer login: <span className="font-mono">demo@bhoomiai.in</span> /{' '}
-              <span className="font-mono">bhoomi123</span>. Or register a private account for isolated cases.
-            </p>
             <form onSubmit={handleAuthSubmit} className="mt-4 space-y-3 text-xs">
               {authMode === 'register' && (
                 <div>
@@ -638,29 +559,31 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                     required
                     value={authName}
                     onChange={(e) => setAuthName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[#239B65] focus:outline-none"
+                    placeholder="Your name"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
               )}
               <div>
-                <label className="font-semibold text-slate-700">Email</label>
+                <label className="font-semibold text-slate-700">Email Address</label>
                 <input
                   required
                   type="email"
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[#239B65] focus:outline-none"
+                  placeholder="name@example.com"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="font-semibold text-slate-700">Password (min 6 chars)</label>
+                <label className="font-semibold text-slate-700">Password</label>
                 <input
                   required
                   type="password"
-                  minLength={6}
                   value={authPass}
                   onChange={(e) => setAuthPass(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-[#239B65] focus:outline-none"
+                  placeholder="Password"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                 />
               </div>
               {authMode === 'register' && (
@@ -668,28 +591,40 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                   <label className="font-semibold text-slate-700">Role</label>
                   <select
                     value={authRole}
-                    onChange={(e) => setAuthRole(e.target.value as 'farmer' | 'reviewer')}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-white"
+                    onChange={(e) => setAuthRole(e.target.value as any)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-emerald-600 focus:outline-none"
                   >
                     <option value="farmer">Farmer / Landowner</option>
-                    <option value="reviewer">Land Reviewer</option>
+                    <option value="reviewer">Field Reviewer</option>
                   </select>
                 </div>
               )}
               <button
                 type="submit"
-                className="w-full rounded-lg bg-[#123D32] py-2 font-bold text-white hover:bg-[#164E49] cursor-pointer"
+                className="mt-2 w-full rounded-lg bg-emerald-700 py-2 font-bold text-white hover:bg-emerald-800 cursor-pointer"
               >
-                {authMode === 'login' ? 'Sign In' : 'Create Account'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
-                className="w-full text-center text-[11px] font-semibold text-[#164E49] hover:underline cursor-pointer"
-              >
-                {authMode === 'login' ? 'Need an account? Register' : 'Already registered? Sign In'}
+                {authMode === 'login' ? t('sign_in') : 'Create Account'}
               </button>
             </form>
+            <div className="mt-3 text-center text-[11px] text-slate-500">
+              {authMode === 'login' ? (
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('register')}
+                  className="font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  Need an account? Register here
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('login')}
+                  className="font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  Already have an account? Sign in
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

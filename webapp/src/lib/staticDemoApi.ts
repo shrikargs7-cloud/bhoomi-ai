@@ -243,6 +243,9 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
         })()
       : {};
 
+  if (cleanPath === '/health' && method === 'GET') {
+    return jsonResponse({ status: 'ok', app: 'BhoomiAI', mode: 'static_demo' });
+  }
   if (cleanPath === '/cases' && method === 'GET') {
     return jsonResponse(store.casesList);
   }

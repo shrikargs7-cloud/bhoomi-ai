@@ -1,0 +1,1130 @@
+{
+ "generated_utc": "2026-11-25",
+ "status": "CURRENT (supersedes round-2 results; see *.round2-historical.* files)",
+ "environment": {
+  "python": "3.13.18",
+  "os": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+  "details_file": "logs/environment.txt"
+ },
+ "commands": {
+  "fixtures": "PYTHONPATH=backend python backend/scripts/create_demo_documents.py",
+  "backend": "PYTHONPATH=backend python -m pytest backend/tests -v -rs -p no:cacheprovider --junitxml=docs/validation/logs/pytest-junit.xml  (run from repo root)",
+  "portable": "PYTHONPATH=backend python -m unittest discover -v -s backend/tests_portable",
+  "frontend": "cd webapp && npm ci && npx tsc --noEmit && npm run build",
+  "migrations": "cd backend && BHOOMI_DATABASE_URL=sqlite:////tmp/m.db alembic upgrade head; alembic check; alembic downgrade base; alembic upgrade head",
+  "bhoomibench": "PYTHONPATH=backend python -m backend.bhoomibench.validate datasets/smoke"
+ },
+ "backend_pytest": {
+  "collected": 212,
+  "passed": 210,
+  "failed": 1,
+  "skipped": 1,
+  "results": [
+   {
+    "test": "backend.tests.test_api_and_security::test_auth_and_case_isolation",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_e2e_upload_correction_review_and_pdf",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_prompt_injection_immunity",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_bad_scan_reupload_flag",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_valuation_and_legal_abstention",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_signed_pdf_download_for_private_case",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_magic_byte_spoof_rejected",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_public_demo_cases_do_not_accept_uploads",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_cors_explicit_origins",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_rate_limiter_enforces_429",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_reviewer_queue_endpoint",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_self_registration_cannot_choose_reviewer_role",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_role_header_cannot_escalate_authenticated_user",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_farmer_cannot_sign_off_a_discrepancy",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_authenticated_user_case_is_never_public",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_anonymous_case_creation_is_refused",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_role_assignment_requires_admin",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_identical_filenames_do_not_overwrite_stored_evidence",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_api_and_security::test_jwt_secret_is_not_a_committed_default",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[Nil]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[None]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[NIL.]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[Nil encumbrances or charges recorded.]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[No encumbrance]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[No mortgage]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[No charges recorded]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[Not mortgaged]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[Free from all encumbrances]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[\\u0caf\\u0cbe\\u0cb5\\u0cc1\\u0ca6\\u0cc7 \\u0c85\\u0ca1\\u0cae\\u0cbe\\u0ca8 \\u0c87\\u0cb2\\u0ccd\\u0cb2]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_explicit_absence_is_nil[\\u0c8b\\u0ca3\\u0cad\\u0cbe\\u0cb0 \\u0c87\\u0cb2\\u0ccd\\u0cb2]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[Mortgage MRT-2020-002 outstanding, none of the loans discharged.]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[None of the loans discharged]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[\\u0c85\\u0ca1\\u0cae\\u0cbe\\u0ca8 \\u0cb8\\u0cbe\\u0cb2 \\u0c87\\u0ca6\\u0cc6, \\u0cac\\u0cbf\\u0ca1\\u0cc1\\u0c97\\u0ca1\\u0cc6 \\u0ca6\\u0cbe\\u0c96\\u0cb2\\u0cc6 \\u0c87\\u0cb2\\u0ccd\\u0cb2]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[Nil, but mortgage exists]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[Nil encumbrance except mortgage to SBI]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[Mortgage exists; no release document]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[No discharge deed available for the mortgage]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_charge_wording_is_never_nil[Loan outstanding, nil repayments]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_four_distinct_situations",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_lender_name_alone_is_not_a_discharge_in_r8",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_still_fires_on_misleading_nil_wording[Mortgage MRT-2020-002 outstanding, none of the loans discharged.]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_still_fires_on_misleading_nil_wording[\\u0c85\\u0ca1\\u0cae\\u0cbe\\u0ca8 \\u0cb8\\u0cbe\\u0cb2 \\u0c87\\u0ca6\\u0cc6, \\u0cac\\u0cbf\\u0ca1\\u0cc1\\u0c97\\u0ca1\\u0cc6 \\u0ca6\\u0cbe\\u0c96\\u0cb2\\u0cc6 \\u0c87\\u0cb2\\u0ccd\\u0cb2]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_still_fires_on_misleading_nil_wording[Nil, but mortgage exists]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_quiet_on_explicit_nil[Nil encumbrances or charges recorded.]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_quiet_on_explicit_nil[\\u0caf\\u0cbe\\u0cb5\\u0cc1\\u0ca6\\u0cc7 \\u0c85\\u0ca1\\u0cae\\u0cbe\\u0ca8 \\u0c87\\u0cb2\\u0ccd\\u0cb2]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_quiet_on_explicit_nil[None]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_charges_nil_matcher::test_r8_released_and_outstanding_in_one_entry",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_empty_execution_result_is_not_a_success",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_failed_worker_rule_is_not_a_success",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_completed_with_errors_is_not_a_success",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_missing_required_rule_output_is_a_failure",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_missing_evidence_is_coverage_not_execution",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_nothing_assessable_is_insufficient",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_full_success_is_sufficient_but_verification_is_separate",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_running_job_is_not_complete",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_partial_coverage_never_reads_as_no_open_items",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_case_api_reports_all_four_layers_with_partial_coverage",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_pdf_report_states_each_layer_and_partial_coverage",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_coverage_layers::test_failed_reanalysis_keeps_known_blockers",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_discrepancy::test_golden_case_discrepancies",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_discrepancy::test_clean_case_produces_no_false_positives",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_discrepancy::test_r4_survey_mismatch_case",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_every_extended_rule_states_evidence_confidence_and_alternatives",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_no_rule_makes_an_accusation",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_finding_ids_are_unique_across_all_rules",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_confidence_is_capped_by_the_weakest_field_read",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r6_fires_on_two_deeds_to_different_allottees",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r6_quiet_when_the_same_party_appears_twice",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r6_quiet_for_different_survey_numbers",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r7_fires_when_a_mutation_predates_its_deed",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r7_quiet_when_the_mutation_follows_the_deed",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r7_fires_on_a_future_dated_record",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r7_quiet_for_a_record_dated_today",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r8_fires_on_a_mortgage_with_no_discharge",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r8_quiet_when_a_discharge_cites_the_charge",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r8_a_release_without_a_reference_clears_nothing",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r8_quiet_with_no_mortgage_document",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r8_does_not_fire_on_a_nil_encumbrance_entry",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r8_one_discharge_does_not_clear_a_second_mortgage",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r9_fires_on_a_contradictory_patronymic",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r9_quiet_when_the_patronymic_agrees",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r9_quiet_when_the_rtc_records_no_patronymic",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r10_fires_on_litigation_references[Stay order granted by Civil Court Ramanagara]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r10_fires_on_litigation_references[Pending suit O.S. No. 212/2018 regarding this parcel]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r10_fires_on_litigation_references[\\u0ca4\\u0ca1\\u0cc6\\u0caf\\u0cbe\\u0c9c\\u0ccd\\u0c9e\\u0cc6 \\u0c9c\\u0cbe\\u0cb0\\u0cbf\\u0caf\\u0cb2\\u0ccd\\u0cb2\\u0cbf\\u0ca6\\u0cc6]",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r10_quiet_on_a_nil_encumbrance",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r10_ignores_raw_document_text",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r11_fires_on_a_grant_land_reference",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r11_does_not_fire_on_kharab_inside_an_extent",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r12_fires_on_substantially_different_boundaries",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r12_quiet_on_largely_matching_boundaries",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r13_fires_when_shares_exceed_the_parcel",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r13_quiet_when_shares_sum_to_the_parcel",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r13_quiet_for_a_single_partition_share",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r14_fires_on_an_untraceable_current_holder",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r14_quiet_when_the_holder_is_the_deed_allottee",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r14_defers_to_r1_for_a_deceased_holder",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r14_quiet_with_no_acquisition_documents",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r15_fires_on_a_shared_registration_number",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r15_quiet_on_distinct_registration_numbers",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r15_fires_when_a_transfer_exceeds_the_parcel",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r15_quiet_when_the_transfer_fits_the_parcel",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_reviewer_correction_clears_a_finding",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_documents_needing_reupload_are_excluded",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_a_rule_failure_does_not_take_down_the_engine",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_empty_case_produces_no_findings",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_every_rule_reports_that_it_ran",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_a_failed_rule_is_reported_not_swallowed",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_engine_reports_rule_status_for_all_fifteen_rules",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_two_mortgages_produce_two_distinct_issue_keys",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_issue_keys_are_stable_across_runs",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_every_finding_carries_an_issue_key",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_extended_rules::test_r1_to_r5_also_carry_confidence_and_alternatives",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_collects_polygons_with_their_survey_numbers",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_no_geometry_is_reported_as_such_not_as_clear",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_a_bare_polygon_without_a_feature_collection_is_read",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_computed_area_matches_the_projected_rectangle",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_area_does_not_use_raw_degrees",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_material_overlap_is_detected_and_measured",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_adjacent_parcels_sharing_an_edge_are_not_flagged",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_separated_parcels_are_not_flagged",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_a_thin_sliver_is_classified_as_a_sliver_not_an_encroachment",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_overlaps_below_the_noise_threshold_are_ignored",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_a_self_intersecting_polygon_is_repaired_or_reported",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_overlap_produces_a_finding_with_the_full_contract",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_geometric_findings_never_claim_to_be_a_survey",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_issue_keys_are_order_independent_and_stable",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_missing_shapely_is_a_failed_check_not_a_clean_result",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_geo_overlap::test_no_geometry_is_not_a_failed_check",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_normalization::test_kannada_numerals",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_normalization::test_karnataka_extent_parsing",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_normalization::test_extent_formatting",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_normalization::test_extent_matching",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_normalization::test_name_matching",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_upload_returns_immediately_with_a_job",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_job_reaches_completion_and_reports_stages",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_case_jobs_listing_reports_completion",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_validation_errors_are_still_synchronous",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_job_is_not_readable_across_cases",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_reupload_supersedes_instead_of_deleting",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_supersession_is_recorded_in_the_audit_log",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_superseded_version_does_not_double_count_findings",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_dry_run_reports_without_changing_anything",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_sweep_purges_payload_and_keeps_the_record",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_recent_cases_are_not_purged",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_retention_hold_blocks_the_purge",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_demo_cases_are_never_purged",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_retention_can_be_disabled",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_retention_endpoints_require_admin",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase1_jobs_versions_retention::test_farmer_cannot_trigger_retention",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_opencv_preprocess_and_tesseract_ocr_on_rotated_scan_image",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_scanned_image_only_pdf_uses_ocr_fallback",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_blank_pdf_flags_needs_reupload",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_kannada_first_extractors_and_discrepancies",
+    "status": "skipped",
+    "detail": "Install Noto Sans Kannada or set BHOOMI_KANNADA_FONT for digital Kannada fixture"
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_compiled_langgraph_stategraph_and_conditional_branches",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_langgraph_node_retry_and_error_recovery",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase3_ocr_langgraph_verifier::test_unsupported_claim_verifier_blocks_ungrounded_and_accusatory_claims",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase4_stress_benchmarks::test_degraded_scan_ocr_stress_benchmark",
+    "status": "failed",
+    "detail": "AssertionError: clean_scan_0deg\nassert False is True"
+   },
+   {
+    "test": "backend.tests.test_phase4_stress_benchmarks::test_kannada_name_variant_stress_benchmark",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase4_stress_benchmarks::test_adversarial_and_verifier_stress_benchmark",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_phase4_stress_benchmarks::test_stress_evaluation_api_endpoint",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_every_rule_has_a_remediation_step",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_every_remediation_names_an_office_and_documents",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_every_goal_classifies_every_rule",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_legal_questions_are_marked_as_needing_a_professional",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_plan_produces_a_step_per_finding_rule",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_findings_about_one_issue_become_one_step",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_two_issues_under_one_rule_become_two_steps",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_progress_on_one_mortgage_does_not_transfer_to_another",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_the_same_finding_blocks_one_goal_and_not_another",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_blocking_steps_are_ordered_first",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_missing_required_documents_become_a_step",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_requirements_that_cannot_be_assessed_are_not_claimed_missing",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_steps_carry_evidence_and_confidence_through_from_the_finding",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_unknown_goal_is_rejected",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_plan_carries_a_disclaimer",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_verdict_is_blocked_while_a_blocking_step_is_open",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_verdict_is_cautionary_when_only_advisory_items_remain",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_verdict_does_not_claim_certification_when_clear",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_one_blocking_item_is_not_averaged_away",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_progress_is_carried_onto_a_regenerated_plan",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_progress_survives_a_changed_finding_set",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_a_finding_that_goes_away_is_not_resolved_by_an_upload_alone",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_a_finding_that_vanishes_without_evidence_is_unconfirmed",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_reviewer_verification_clears_a_vanished_finding",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_step_order_changes_do_not_lose_progress",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_farmer_marking_a_step_done_does_not_clear_a_blocker",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_not_applicable_does_not_clear_a_blocker_either",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_a_verification_goes_stale_when_the_evidence_changes",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_reviewer_verification_does_clear_a_blocker",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_verdict_reports_an_incomplete_analysis_ahead_of_everything_else",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_goals_endpoint_lists_every_goal",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_plan_requires_a_goal_first",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_unknown_goal_is_rejected_by_the_api",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_end_to_end_goal_plan_and_progress",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_progress_survives_a_new_upload_and_reanalysis",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_a_farmer_cannot_set_the_verification_layer",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_a_reviewer_can_verify_and_that_clears_the_blocker",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_verification_requires_the_current_evidence_fingerprint",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_verification_requires_a_rationale",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_farmer_completion_leaves_the_goal_blocked_over_the_api",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_invalid_status_is_rejected",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_step_evidence_upload_links_the_document_to_the_step",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_changing_the_goal_keeps_the_old_goal_progress",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_plan_is_not_readable_across_cases",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_step_rows_are_not_duplicated_across_regenerations",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_case_response_reports_every_rule_that_ran",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_resolution_workflow::test_a_failed_document_rule_marks_the_case_incomplete",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_v2_regressions::test_two_same_bank_mortgages_one_release",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_v2_regressions::test_unrelated_release_and_wrong_parcel_do_not_clear",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_v2_regressions::test_base_rule_failure_does_not_erase_other_findings",
+    "status": "passed",
+    "detail": null
+   },
+   {
+    "test": "backend.tests.test_v2_regressions::test_polygon_inside_excluded_hole_does_not_overlap",
+    "status": "passed",
+    "detail": null
+   }
+  ]
+ },
+ "portable_tests": {
+  "executed": 40,
+  "passed": 40,
+  "failed": 0,
+  "skipped": 0
+ },
+ "frontend": {
+  "npm_ci": "ok",
+  "typecheck": "tsc --noEmit exit 0",
+  "build": "vite build exit 0 (logs/frontend-build.log)",
+  "browser_tested": false
+ },
+ "migrations": {
+  "engine": "SQLite only",
+  "upgrade_head": "ok (0001..0006)",
+  "downgrade_base": "ok",
+  "re_upgrade": "ok",
+  "alembic_check": "drift remains: id/rule_id/field_name index declarations and documents.superseded_by_id FK ondelete; the unique resolution_steps index drift was fixed in this round",
+  "postgresql": "not tested"
+ },
+ "bhoomibench_validate": "valid: 120 cases, 720 documents (synthetic)",
+ "known_failures": [
+  {
+   "test": "test_phase4_stress_benchmarks.py::test_degraded_scan_ocr_stress_benchmark",
+   "scenario": "clean_scan_0deg",
+   "observed": "extent_matched false; survey number, doc type and bbox matched",
+   "likely_cause": "Kannada tesseract language pack (kan) not installed: OCR falls back to eng. Not proven; `apt-get install tesseract-ocr-kan` is unavailable in this environment.",
+   "action": "test unchanged and not weakened; run with tesseract-ocr-kan installed"
+  }
+ ],
+ "environmental_skips": [
+  {
+   "test": "test_phase3_ocr_langgraph_verifier.py:87",
+   "reason": "Noto Sans Kannada font not installed (set BHOOMI_KANNADA_FONT)"
+  }
+ ],
+ "not_tested": [
+  "PostgreSQL",
+  "concurrent uploads / approval races",
+  "browser, mobile, microphone, TTS",
+  "Kannada OCR accuracy",
+  "real-world ML or rule accuracy",
+  "load/production deployment",
+  "external security audit"
+ ]
+}

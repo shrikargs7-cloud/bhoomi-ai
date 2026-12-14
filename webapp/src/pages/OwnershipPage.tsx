@@ -9,19 +9,17 @@ import {
   FileText,
   CheckCircle2,
   X,
-  UserCheck,
 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
 import { OwnershipGraphResponse } from '../types/bhoomi';
 import { OwnershipFlowGraph } from '../components/ownership/OwnershipFlowGraph';
-import { FamilyTreeOwnershipView } from '../components/ownership/FamilyTreeOwnershipView';
 
-type OwnershipTab = 'family_tree' | 'graph' | 'timeline' | 'entities' | 'inspector';
+type OwnershipTab = 'graph' | 'timeline' | 'entities' | 'inspector';
 
 export const OwnershipPage: React.FC = () => {
-  const { activeCase, role, lang, t, openEvidence, apiFetch, showToast, refreshCase } = useBhoomi();
+  const { activeCase, role, t, openEvidence, apiFetch, showToast, refreshCase } = useBhoomi();
 
-  const [activeTab, setActiveTab] = useState<OwnershipTab>('family_tree');
+  const [activeTab, setActiveTab] = useState<OwnershipTab>('graph');
   const [graphData, setGraphData] = useState<OwnershipGraphResponse | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [eventTypeFilter, setEventTypeFilter] = useState<string>('all');
@@ -84,63 +82,50 @@ export const OwnershipPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F7F5EB] pb-10">
-      {/* Header + 4-Tab Bar (Simplified for Farmer Mode) */}
+      {/* Header + 4-Tab Bar */}
       <div className="border-b border-slate-200 bg-white px-6 py-4 shadow-2xs">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-lg font-extrabold text-[#123D32] flex items-center gap-2">
               <GitBranch className="h-5 w-5 text-[#239B65]" />
-              <span>
-                {role === 'farmer'
-                  ? lang === 'kn'
-                    ? 'ನನ್ನ ಕುಟುಂಬ ವಂಶವೃಕ್ಷ ಮತ್ತು ಹಿಂದಿನ ಮಾಲೀಕರು'
-                    : 'My Family Tree & Previous Land Owners'
-                  : t('ownership_title')}
-              </span>
+              {t('ownership_title')}
             </h1>
             <p className="text-xs text-slate-500">
-              {role === 'farmer'
-                ? `Survey No. ${activeCase.survey_number} • Click any family member below to check their rights and loan requirements.`
-                : `${activeCase.case_id} • Survey No. ${activeCase.survey_number} • ${activeCase.persons.length} persons • ${activeCase.ownership_events.length} documented events`}
+              {activeCase.case_id} • Survey No. {activeCase.survey_number} •{' '}
+              {activeCase.persons.length} persons • {activeCase.ownership_events.length} documented events
             </p>
           </div>
 
-          {role === 'reviewer' && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F7F5EB] p-1 border border-slate-200">
-              {[
-                { id: 'family_tree', label: 'Vamsha Vruksha (Family Tree)', icon: Users },
-                { id: 'graph', label: 'Pedigree Graph (DAG)', icon: GitBranch },
-                { id: 'timeline', label: 'Event Timeline', icon: Clock },
-                { id: 'entities', label: 'Entity Resolution', icon: UserCheck },
-                { id: 'inspector', label: 'Graph Inspector', icon: Network },
-              ].map((tb) => {
-                const Icon = tb.icon;
-                const isAct = activeTab === tb.id;
-                return (
-                  <button
-                    key={tb.id}
-                    onClick={() => setActiveTab(tb.id as OwnershipTab)}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                      isAct
-                        ? 'bg-[#123D32] text-white shadow-xs'
-                        : 'text-slate-700 hover:bg-white'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                    <span>{tb.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F7F5EB] p-1 border border-slate-200">
+            {[
+              { id: 'graph', label: 'Pedigree Graph', icon: GitBranch },
+              { id: 'timeline', label: 'Event Timeline', icon: Clock },
+              { id: 'entities', label: 'Entity Resolution', icon: Users },
+              { id: 'inspector', label: 'Graph Inspector', icon: Network },
+            ].map((tb) => {
+              const Icon = tb.icon;
+              const isAct = activeTab === tb.id;
+              return (
+                <button
+                  key={tb.id}
+                  onClick={() => setActiveTab(tb.id as OwnershipTab)}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    isAct
+                      ? 'bg-[#123D32] text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{tb.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* FARMER VIEW OR TAB 0: VAMSHA VRUKSHA FAMILY TREE & PREVIOUS OWNERS */}
-      {(role === 'farmer' || activeTab === 'family_tree') && <FamilyTreeOwnershipView />}
-
       {/* TAB 1: INTERACTIVE PEDIGREE & LINEAGE GRAPH */}
-      {role === 'reviewer' && activeTab === 'graph' && (
+      {activeTab === 'graph' && (
         <div className="relative mx-auto max-w-[1400px] px-4 py-5 lg:px-6">
           <div
             className="relative overflow-hidden rounded-2xl border border-[#164E49]/20 shadow-sm"
@@ -350,7 +335,7 @@ export const OwnershipPage: React.FC = () => {
       )}
 
       {/* TAB 2: CHRONOLOGICAL EVENT TIMELINE */}
-      {role === 'reviewer' && activeTab === 'timeline' && (
+      {activeTab === 'timeline' && (
         <div className="mx-auto max-w-[1100px] px-4 py-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-[#123D32]">
@@ -436,7 +421,7 @@ export const OwnershipPage: React.FC = () => {
       )}
 
       {/* TAB 3: ENTITY RESOLUTION */}
-      {role === 'reviewer' && activeTab === 'entities' && (
+      {activeTab === 'entities' && (
         <div className="mx-auto max-w-[1100px] px-4 py-6 space-y-4">
           <div className="rounded-2xl border border-[#164E49]/15 bg-white p-5 shadow-xs">
             <h2 className="text-sm font-bold text-[#123D32]">
@@ -496,7 +481,7 @@ export const OwnershipPage: React.FC = () => {
       )}
 
       {/* TAB 4: GRAPH INSPECTOR */}
-      {role === 'reviewer' && activeTab === 'inspector' && (
+      {activeTab === 'inspector' && (
         <div className="mx-auto max-w-[1200px] px-4 py-6 grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
           <div className="rounded-2xl border border-[#164E49]/15 bg-white p-5 shadow-xs">
             <h3 className="text-sm font-bold text-[#123D32] mb-3">

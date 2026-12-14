@@ -1,0 +1,7 @@
+{
+  "typescript": "6.0.3",
+  "files": 25,
+  "syntax_errors": [],
+  "typecheck": "not performed",
+  "production_build": "blocked by dependency availability"
+}

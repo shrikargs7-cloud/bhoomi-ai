@@ -5,6 +5,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
     tesseract-ocr-kan \
+    fonts-noto-core \
     libglib2.0-0 \
     libpq-dev \
     gcc \

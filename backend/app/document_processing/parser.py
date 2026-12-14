@@ -511,6 +511,17 @@ def _parse_deed_fields(
     if val:
         add("execution_date", "Deed Execution Date", val, normalize_numerals(val).replace("-", "/"), 0.98, val)
 
+    # Executant: the party transferring. Without this, two deeds naming
+    # different purchasers look like competing claims even when the second is
+    # an ordinary onward sale by the first purchaser (rule R6 needs it).
+    orig, val = _regex_after(
+        flat,
+        r"(?:Executant|Vendor|Seller|Transferor|Executed\s*by)\s*[:\-]?\s*(.+?)(?=\s{2,}|\s*(?:Schedule|Survey|Registration|Execution|$))",
+        r"(?:ಬರೆದುಕೊಟ್ಟವರು|ಮಾರಾಟಗಾರರು|ವರ್ಗಾವಣೆ\s*ಮಾಡಿದವರು)\s*[:\-]?\s*(.+?)(?=\s+(?:ಸರ್ವೆ|ಸ\.ನಂ|ವಿಸ್ತೀರ್ಣ|$))",
+    )
+    if val:
+        add("executant", "Executant / Vendor", orig or val, _clean_owner_token(val), 0.93, val)
+
     sched_m = re.search(
         r"Schedule\s*'A'\s+(.+?)\s+([0-9]+(?:/[0-9A-Za-z]+)?)\s+([0-9]+\s*Acres?\s*[0-9]+\s*Guntas\s*\([0-9]+\-[0-9]+\)|[0-9]+\-[0-9]+)",
         flat,
@@ -765,6 +776,9 @@ def _extract_structured_document(
     else:
         overall_score = 0.5
 
+    from app.services.model_inference import document_suggestion
+    model_advice = document_suggestion(raw_full)
+
     return DocumentItem(
         id=resolved_id,
         filename=filename,
@@ -781,6 +795,7 @@ def _extract_structured_document(
         status="extracted",
         quality_warning=quality_warning,
         injection_warning=injection_warning,
+        model_advice=model_advice,
     )
 
 

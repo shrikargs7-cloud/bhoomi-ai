@@ -1,0 +1,243 @@
+{
+  "automatically_deployed": false,
+  "dataset_manifest_sha256": "35ffb633341fe58592ab38d4e0d7e2f3df1b34776527425aad840c70c33e1402",
+  "dataset_version": "bhoomibench-0.1",
+  "models": {
+    "document": {
+      "checkpoint": "document-v0.1.json",
+      "evaluation": {
+        "accuracy": 1.0,
+        "confusion_matrix": {
+          "DEATH_CERTIFICATE": {
+            "DEATH_CERTIFICATE": 12,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "DISCHARGE_DEED": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 12,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "ENCUMBRANCE": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 8,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "FAMILY_TREE": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 12,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "MORTGAGE_DEED": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 13,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "MUTATION_EXTRACT": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 10,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "PARTITION_DEED": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 11,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "RTC": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 8,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 0
+          },
+          "SALE_DEED": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 8,
+            "SURVEY_SKETCH": 0
+          },
+          "SURVEY_SKETCH": {
+            "DEATH_CERTIFICATE": 0,
+            "DISCHARGE_DEED": 0,
+            "ENCUMBRANCE": 0,
+            "FAMILY_TREE": 0,
+            "MORTGAGE_DEED": 0,
+            "MUTATION_EXTRACT": 0,
+            "PARTITION_DEED": 0,
+            "RTC": 0,
+            "SALE_DEED": 0,
+            "SURVEY_SKETCH": 14
+          }
+        },
+        "count": 108,
+        "failures": [],
+        "latency_ms_mean": 0.04811574074074119,
+        "macro_f1": 1.0,
+        "per_class": {
+          "DEATH_CERTIFICATE": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 12
+          },
+          "DISCHARGE_DEED": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 12
+          },
+          "ENCUMBRANCE": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 8
+          },
+          "FAMILY_TREE": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 12
+          },
+          "MORTGAGE_DEED": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 13
+          },
+          "MUTATION_EXTRACT": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 10
+          },
+          "PARTITION_DEED": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 11
+          },
+          "RTC": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 8
+          },
+          "SALE_DEED": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 8
+          },
+          "SURVEY_SKETCH": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 14
+          }
+        },
+        "scope": "synthetic test only; no real-world validation"
+      },
+      "model_version": "0.1",
+      "sha256": "f977410101b105405e08d10c8d2105fdd0e9b27b7d0de5455f52d9e9d0b7be96",
+      "status": "experimental_not_promoted"
+    },
+    "entity": {
+      "checkpoint": "entity-v0.1.json",
+      "evaluation": {
+        "accuracy": 1.0,
+        "confusion_matrix": {
+          "False": {
+            "False": 43,
+            "True": 0
+          },
+          "True": {
+            "False": 0,
+            "True": 47
+          }
+        },
+        "count": 90,
+        "failures": [],
+        "latency_ms_mean": 0.013642133333333393,
+        "macro_f1": 1.0,
+        "per_class": {
+          "False": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 43
+          },
+          "True": {
+            "f1": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "support": 47
+          }
+        },
+        "scope": "synthetic test only; no real-world validation"
+      },
+      "model_version": "0.1",
+      "sha256": "e0ac4ebf74c8a250eb2e2197e87661a2e533ffd73669beadfe564990e5325fc6",
+      "status": "experimental_not_promoted"
+    }
+  }
+}

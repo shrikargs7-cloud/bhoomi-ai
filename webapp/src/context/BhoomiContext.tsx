@@ -21,38 +21,20 @@ export interface EvidenceModalTarget {
   highlightText?: string | null;
 }
 
+/** Live progress of a background document extraction job. */
+export interface UploadProgress {
+  filename: string;
+  stage: string;
+  stageLabel: string;
+  progressPct: number;
+}
+
 interface AuthUser {
   id: string;
   email: string;
   name: string;
   role: string;
 }
-
-export interface CaseJourneyState {
-  form21Prepared: boolean;
-  nocLetterPrepared: boolean;
-  submittedToBank: boolean;
-  submittedAt: string | null;
-  loanPurpose: 'KCC Crop Loan' | 'Agri Land Mortgage' | 'Sale / Inheritance Prep';
-  requestedAmountInr: number;
-  bankDecision: 'pending' | 'conditional_hold' | 'approved_for_sanction' | 'escalated_panel';
-  bankDecisionNotes: string;
-  bankDecisionAt: string | null;
-  bankOfficerName: string;
-}
-
-const DEFAULT_JOURNEY: CaseJourneyState = {
-  form21Prepared: false,
-  nocLetterPrepared: false,
-  submittedToBank: false,
-  submittedAt: null,
-  loanPurpose: 'KCC Crop Loan',
-  requestedAmountInr: 500000,
-  bankDecision: 'pending',
-  bankDecisionNotes: '',
-  bankDecisionAt: null,
-  bankOfficerName: 'Branch Credit Manager (Bidadi RRB)',
-};
 
 interface BhoomiContextValue {
   activeCaseId: string;
@@ -68,14 +50,6 @@ interface BhoomiContextValue {
   token: string | null;
   toast: { msg: string; type: 'ok' | 'err' | 'warn' } | null;
   showToast: (msg: string, type?: 'ok' | 'err' | 'warn') => void;
-  journey: CaseJourneyState;
-  updateJourney: (patch: Partial<CaseJourneyState>) => void;
-  submitCaseToBank: (purpose: CaseJourneyState['loanPurpose'], amountInr: number) => void;
-  recordBankDecision: (
-    decision: CaseJourneyState['bankDecision'],
-    notes: string,
-    officerName?: string
-  ) => void;
   selectCase: (caseId: string) => Promise<void>;
   refreshCase: () => Promise<void>;
   refreshCasesList: () => Promise<void>;
@@ -92,6 +66,7 @@ interface BhoomiContextValue {
   resetDemoCases: () => Promise<void>;
   rerunPipeline: () => Promise<void>;
   uploadDocument: (file: File) => Promise<boolean>;
+  uploadProgress: UploadProgress | null;
   deleteDocument: (docId: string) => Promise<void>;
   correctField: (docId: string, fieldName: string, correctedValue: any, notes: string) => Promise<boolean>;
   reviewDiscrepancy: (discId: string, decision: string, notes: string) => Promise<boolean>;
@@ -103,6 +78,8 @@ interface BhoomiContextValue {
   openEvidence: (target: EvidenceModalTarget) => void;
   closeEvidence: () => void;
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  apiStatus: 'online' | 'checking' | 'offline';
+  checkApiHealth: () => Promise<boolean>;
 }
 
 const BhoomiContext = createContext<BhoomiContextValue | undefined>(undefined);
@@ -114,34 +91,7 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [activeCase, setActiveCase] = useState<LandCase | null>(null);
   const [casesList, setCasesList] = useState<CaseSummaryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [role, setRoleState] = useState<'farmer' | 'reviewer'>(() => {
-    const saved = localStorage.getItem('bhoomi_role');
-    return saved === 'reviewer' ? 'reviewer' : 'farmer';
-  });
-  const setRole = useCallback((r: 'farmer' | 'reviewer') => {
-    setRoleState(r);
-    localStorage.setItem('bhoomi_role', r);
-  }, []);
-  const [journeyMap, setJourneyMap] = useState<Record<string, CaseJourneyState>>(() => {
-    try {
-      const raw = localStorage.getItem('bhoomi_journey_map');
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
-    }
-  });
-  const journey: CaseJourneyState = journeyMap[activeCaseId] || DEFAULT_JOURNEY;
-  const updateJourney = useCallback(
-    (patch: Partial<CaseJourneyState>) => {
-      setJourneyMap((prev) => {
-        const current = prev[activeCaseId] || DEFAULT_JOURNEY;
-        const next = { ...prev, [activeCaseId]: { ...current, ...patch } };
-        localStorage.setItem('bhoomi_journey_map', JSON.stringify(next));
-        return next;
-      });
-    },
-    [activeCaseId]
-  );
+  const [role, setRole] = useState<'farmer' | 'reviewer'>('farmer');
   const [lang, setLang] = useState<Lang>('en');
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('bhoomi_token'));
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -154,6 +104,8 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   });
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' | 'warn' } | null>(null);
   const [evidenceTarget, setEvidenceTarget] = useState<EvidenceModalTarget | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
+  const [apiStatus, setApiStatus] = useState<'online' | 'checking' | 'offline'>('checking');
 
   const showToast = useCallback((msg: string, type: 'ok' | 'err' | 'warn' = 'ok') => {
     setToast({ msg, type });
@@ -168,15 +120,13 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return staticDemoFetch(path, init);
       }
       const headers = new Headers(init.headers || {});
-      headers.set('X-Demo-Role', role);
+      // The caller's role is derived server-side from the bearer token only.
+      // Sending a role header here previously let any signed-in user act as a
+      // reviewer; the backend now ignores such headers entirely.
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);
       }
-      try {
-        return await fetch(`${API_BASE}${path}`, { ...init, headers });
-      } catch {
-        return staticDemoFetch(path, init);
-      }
+      return await fetch(`${API_BASE}${path}`, { ...init, headers });
     },
     [role, token]
   );
@@ -193,6 +143,19 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [apiFetch]);
 
+  const checkApiHealth = useCallback(async (): Promise<boolean> => {
+    setApiStatus('checking');
+    try {
+      const res = await apiFetch('/health');
+      const ok = res.ok;
+      setApiStatus(ok ? 'online' : 'offline');
+      return ok;
+    } catch {
+      setApiStatus('offline');
+      return false;
+    }
+  }, [apiFetch]);
+
   const loadCase = useCallback(
     async (cid: string) => {
       setLoading(true);
@@ -203,28 +166,28 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setActiveCase(data);
           setActiveCaseId(data.case_id);
           localStorage.setItem('bhoomi_case_id', data.case_id);
-        } else if (cid !== 'BHOOMI-DEMO-001') {
-          const fallback = await apiFetch('/cases/BHOOMI-DEMO-001');
-          if (fallback.ok) {
-            const data: LandCase = await fallback.json();
-            setActiveCase(data);
-            setActiveCaseId(data.case_id);
-            localStorage.setItem('bhoomi_case_id', data.case_id);
-          }
+          setApiStatus('online');
+        } else {
+          setActiveCase(null);
+          setApiStatus('online');
+          showToast(`Unable to load this case (${res.status}). Sign in or check access.`, 'err');
         }
       } catch (e) {
-        console.error('Error loading case', e);
+        setActiveCase(null);
+        setApiStatus('offline');
+        showToast('Backend server unreachable. Click Reconnect in the top bar once started.', 'err');
       } finally {
         setLoading(false);
       }
     },
-    [apiFetch]
+    [apiFetch, showToast]
   );
 
   useEffect(() => {
+    void checkApiHealth();
     refreshCasesList();
     loadCase(activeCaseId);
-  }, [activeCaseId, loadCase, refreshCasesList]);
+  }, [activeCaseId, checkApiHealth, loadCase, refreshCasesList]);
 
   const selectCase = async (cid: string) => {
     await loadCase(cid);
@@ -283,16 +246,9 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const resetDemoCases = async () => {
     const res = await apiFetch('/cases/reset-demo', { method: 'POST' });
     if (res.ok) {
-      setJourneyMap((prev) => {
-        const next = { ...prev };
-        delete next['BHOOMI-DEMO-001'];
-        delete next['BHOOMI-CLEAN-002'];
-        localStorage.setItem('bhoomi_journey_map', JSON.stringify(next));
-        return next;
-      });
       await refreshCasesList();
       await loadCase('BHOOMI-DEMO-001');
-      showToast('Demo cases & workflow reset cleanly.', 'ok');
+      showToast('Synthetic demo cases reset cleanly.', 'ok');
     } else {
       showToast('Failed to reset demo cases', 'err');
     }
@@ -320,18 +276,103 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const body = await res.json();
     if (!res.ok) {
       showToast(body.detail || `Failed to upload ${file.name}`, 'err');
+      setUploadProgress(null);
       return false;
     }
+
+    // The static demo backend and the ?wait=true path answer with the finished
+    // case; the live backend answers 202 with a job to poll.
+    if (body.case || body.document) {
+      applyUploadResult(file.name, body);
+      return true;
+    }
+
+    if (!body.job_id) {
+      showToast(body.message || `${file.name} uploaded.`, 'ok');
+      await refreshCasesList();
+      return true;
+    }
+
+    setUploadProgress({
+      filename: file.name,
+      stage: body.stage || 'queued',
+      stageLabel: 'Waiting to start',
+      progressPct: 0,
+    });
+    const finished = await pollProcessingJob(body.job_id, file.name);
+    setUploadProgress(null);
+    return finished;
+  };
+
+  /** Polls a background extraction job until it finishes, updating progress. */
+  const pollProcessingJob = async (jobId: string, filename: string): Promise<boolean> => {
+    const startedAt = Date.now();
+    const timeoutMs = 5 * 60 * 1000;
+    let delayMs = 600;
+
+    while (Date.now() - startedAt < timeoutMs) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      // Back off gradually so a long OCR pass does not hammer the API.
+      delayMs = Math.min(delayMs * 1.4, 3000);
+
+      let job: any;
+      try {
+        const res = await apiFetch(`/jobs/${encodeURIComponent(jobId)}`);
+        if (!res.ok) {
+          showToast(`Lost track of processing for ${filename}.`, 'err');
+          return false;
+        }
+        job = await res.json();
+      } catch {
+        continue; // transient network blip; keep polling until the timeout
+      }
+
+      setUploadProgress({
+        filename,
+        stage: job.stage,
+        stageLabel: job.stage_label || job.stage,
+        progressPct: job.progress_pct ?? 0,
+      });
+
+      if (job.status === 'failed') {
+        showToast(job.message || `Processing failed for ${filename}.`, 'err');
+        await refreshCasesList();
+        return false;
+      }
+
+      if (job.status === 'completed') {
+        const caseRes = await apiFetch(`/cases/${encodeURIComponent(activeCaseId)}`);
+        if (caseRes.ok) {
+          const updated: LandCase = await caseRes.json();
+          setActiveCase(updated);
+          const doc = updated.documents.find((d) => d.id === job.document_id);
+          applyUploadResult(filename, { message: job.message, document: doc });
+        } else {
+          showToast(job.message || `${filename} processed.`, 'ok');
+        }
+        await refreshCasesList();
+        return true;
+      }
+    }
+
+    showToast(`${filename} is taking longer than expected — check back shortly.`, 'warn');
+    return false;
+  };
+
+  /** Shared toast handling for both the synchronous and polled upload paths. */
+  const applyUploadResult = (filename: string, body: any) => {
     if (body.case) setActiveCase(body.case);
-    await refreshCasesList();
+    void refreshCasesList();
     if (body.document?.status === 'needs_reupload') {
       showToast(body.document.quality_warning || 'Scan quality insufficient — please re-upload.', 'warn');
     } else if (body.document?.injection_warning) {
-      showToast(`${file.name} extracted — prompt injection text quarantined safely.`, 'warn');
+      showToast(`${filename} extracted — prompt injection text quarantined safely.`, 'warn');
     } else {
-      showToast(body.duplicate_notice ? `${body.message}. ${body.duplicate_notice}` : body.message, 'ok');
+      showToast(
+        body.duplicate_notice ? `${body.message}. ${body.duplicate_notice}` : body.message || `${filename} processed.`,
+        'ok'
+      );
     }
-    return true;
   };
 
   const deleteDocument = async (docId: string) => {
@@ -382,6 +423,7 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         discrepancy_id: discId,
+        evidence_fingerprint: activeCase?.discrepancies.find(d => d.id === discId)?.evidence_fingerprint || "",
         decision,
         reviewer_notes: notes,
       }),
@@ -477,56 +519,6 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     selectCase('BHOOMI-DEMO-001');
   };
 
-  const submitCaseToBank = useCallback(
-    (purpose: CaseJourneyState['loanPurpose'], amountInr: number) => {
-      const nowStr = new Date().toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      updateJourney({
-        submittedToBank: true,
-        submittedAt: nowStr,
-        loanPurpose: purpose,
-        requestedAmountInr: amountInr,
-      });
-      showToast('Land file sent to Bank Officer for loan review.', 'ok');
-    },
-    [updateJourney, showToast]
-  );
-
-  const recordBankDecision = useCallback(
-    (
-      decision: CaseJourneyState['bankDecision'],
-      notes: string,
-      officerName?: string
-    ) => {
-      const nowStr = new Date().toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-      updateJourney({
-        bankDecision: decision,
-        bankDecisionNotes: notes,
-        bankDecisionAt: nowStr,
-        bankOfficerName: officerName || user?.name || 'Branch Credit Manager (Bidadi RRB)',
-      });
-      const label =
-        decision === 'approved_for_sanction'
-          ? 'Approved for Loan Sanction'
-          : decision === 'conditional_hold'
-          ? 'Conditional Hold issued — Farmer notified'
-          : decision === 'escalated_panel'
-          ? 'Escalated to Panel Advocate'
-          : 'Decision reset to Pending';
-      showToast(label, decision === 'approved_for_sanction' ? 'ok' : 'warn');
-    },
-    [updateJourney, showToast, user]
-  );
-
   const t = useCallback((key: string) => UI_STRINGS[lang][key] || UI_STRINGS.en[key] || key, [lang]);
 
   return (
@@ -545,10 +537,6 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         token,
         toast,
         showToast,
-        journey,
-        updateJourney,
-        submitCaseToBank,
-        recordBankDecision,
         selectCase,
         refreshCase,
         refreshCasesList,
@@ -557,6 +545,7 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         resetDemoCases,
         rerunPipeline,
         uploadDocument,
+        uploadProgress,
         deleteDocument,
         correctField,
         reviewDiscrepancy,
@@ -568,6 +557,8 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         openEvidence: (tgt) => setEvidenceTarget(tgt),
         closeEvidence: () => setEvidenceTarget(null),
         apiFetch,
+        apiStatus,
+        checkApiHealth,
       }}
     >
       {children}

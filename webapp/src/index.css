@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --bhoomi-forest: #123d32;
-  --bhoomi-teal: #164e49;
-  --bhoomi-green: #239b65;
-  --bhoomi-parchment: #f7f5eb;
+  --bhoomi-forest: #064e3b;
+  --bhoomi-teal: #0f766e;
+  --bhoomi-green: #059669;
+  --bhoomi-parchment: #f8fafc;
   --bhoomi-surface: #ffffff;
-  --bhoomi-ochre: #d6a84b;
+  --bhoomi-ochre: #d97706;
 }
 
 @layer base {
@@ -18,8 +18,8 @@
     font-family: 'Inter', 'Noto Sans Kannada', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #f7f5eb;
-    color: #132520;
+    background-color: #f8fafc;
+    color: #0f172a;
   }
 }
 

@@ -1,0 +1,654 @@
+{
+  "source": "User-supplied local Downloads/bhoomi-ai folder; unchanged original",
+  "commit": "87ad9476eff1d76a0d94aef06f2cdff808dd32d7",
+  "files": {
+    ".env.example": {
+      "size_bytes": 2213,
+      "sha256": "42c8d967ee5db24a4d08f89600c929178c2868063f85ba2670675417e16c5b07"
+    },
+    ".github/workflows/deploy-pages.yml": {
+      "size_bytes": 1219,
+      "sha256": "39f8c76f34334e85a4184390bab086d5b5cef8df241a5e6b1d46605647aef32e"
+    },
+    ".gitignore": {
+      "size_bytes": 303,
+      "sha256": "fefed142922bb33b432466cd4bbca148bb869ddca82c5603475b8d0bbc3f4ca2"
+    },
+    "CHANGES.patch": {
+      "size_bytes": 496462,
+      "sha256": "76ce4cd2f2ea74b97fcb9c4704f45a4ece2d1834c32b03c7c526019a29bc8905"
+    },
+    "CRITICAL_FIXES.md": {
+      "size_bytes": 9649,
+      "sha256": "59571526db6920d617853a2932c1a5a5d8d07143cc4fbd039772145f68b18797"
+    },
+    "GEO_OVERLAP.md": {
+      "size_bytes": 5629,
+      "sha256": "6536d4b5bff83f903b21419fc151365ca11901048ab09f2b59ef6c059eb403ff"
+    },
+    "PHASE1_NOTES.md": {
+      "size_bytes": 8529,
+      "sha256": "6e3ee677af3cbf8d2604a32de8e8629816c6575d234bddc47e6f2fb772e69a89"
+    },
+    "README.md": {
+      "size_bytes": 6141,
+      "sha256": "c35fe036188c2f7efa83f58945abdfae0ac1930e7fcaf72dd5a3be095d303be2"
+    },
+    "RESOLUTION_WORKFLOW.md": {
+      "size_bytes": 8207,
+      "sha256": "6b3b11fb268058b12a42aa7ec77a88ce6c6d70ee5837e2002259928b13ccbaa7"
+    },
+    "RULES_R6_R15.md": {
+      "size_bytes": 8886,
+      "sha256": "259f06d053b2d50faa90e493788f68ad8f5892338b704c540043798f88cd19e4"
+    },
+    "SECURITY_FIXES.md": {
+      "size_bytes": 4717,
+      "sha256": "0010ad09270e1b3a1a31e01d04c7b1d0eb9590f944346578b284a4c836a83602"
+    },
+    "WHATS_CHANGED.md": {
+      "size_bytes": 7243,
+      "sha256": "62c8837910e324c04458942fcca99241787c98675a8b1907936930648c565f8a"
+    },
+    "backend/Dockerfile": {
+      "size_bytes": 455,
+      "sha256": "f9a42d421438968f1daa9542a6c6fc8c2acf7095498faa6fda6cfadbf7432a51"
+    },
+    "backend/alembic.ini": {
+      "size_bytes": 604,
+      "sha256": "121916bcc0b8705a133b4244889ceb21fe35dfedec134687c5c1dacdc3c45601"
+    },
+    "backend/alembic/env.py": {
+      "size_bytes": 1589,
+      "sha256": "590a294455a6a245ac157a4c2dbea015334d8e5d54fc7ac9a326ae2be874257e"
+    },
+    "backend/alembic/script.py.mako": {
+      "size_bytes": 469,
+      "sha256": "969a2de2c4edbc9af1bb6f64c3ca4d59beed4ab00fb1fde44b52e9e154ebc147"
+    },
+    "backend/alembic/versions/0001_initial_schema.py": {
+      "size_bytes": 10979,
+      "sha256": "1aafe783240d00db10b8a34acc8e0826328e65f4e26fc9bff937cf5b1a290d90"
+    },
+    "backend/alembic/versions/0002_jobs_versions_retention.py": {
+      "size_bytes": 5596,
+      "sha256": "b584b05956f85d3c8e7ed86acef0d741309452a100e0f2cd59dddbe9a77d2d50"
+    },
+    "backend/alembic/versions/0003_discrepancy_confidence.py": {
+      "size_bytes": 815,
+      "sha256": "2fd8cab6938e537f1d7d3639b0d1bda2e035d1f8f9e4117e45992419794a2be7"
+    },
+    "backend/alembic/versions/0004_resolution_workflow.py": {
+      "size_bytes": 2445,
+      "sha256": "98b3feeb268972382d41545f73c9ae351ff0c7150f5bb4d63e8ccbf73c4b7981"
+    },
+    "backend/alembic/versions/0005_three_layer_status.py": {
+      "size_bytes": 3707,
+      "sha256": "6a6b5f8b16ec01f7d5d0251fdeae807f383ae5982f050e1fe5c0c11f192a68a6"
+    },
+    "backend/app/api/routers/__init__.py": {
+      "size_bytes": 29,
+      "sha256": "a8df35d62d68e8c3c9a0fd36753a21bb8c1e9db03b02f1b02dfede322144d8b9"
+    },
+    "backend/app/api/routers/analysis.py": {
+      "size_bytes": 5369,
+      "sha256": "8277f2893b49ef5aa252b419b9d45a945511e1e4f39232b2db31e086610ac053"
+    },
+    "backend/app/api/routers/auth.py": {
+      "size_bytes": 4285,
+      "sha256": "c67fd0d02472738ec5a15f4bede101e0877a5f1235c5fc31a9c08b9ccdc3b65e"
+    },
+    "backend/app/api/routers/cases.py": {
+      "size_bytes": 9105,
+      "sha256": "c9f44e7be5f54882acc805b3fb54ebb6b5170ab4124700eee48fe947a332173e"
+    },
+    "backend/app/api/routers/documents.py": {
+      "size_bytes": 11836,
+      "sha256": "3341148e7df874f53e4914044c877d9cd1039454dffd354975b093d125124ab1"
+    },
+    "backend/app/api/routers/gis_valuation.py": {
+      "size_bytes": 10255,
+      "sha256": "c77f3c6bed450765f44ddda8b8348bf89ac5cade7d8f890e44591e1d49c40d35"
+    },
+    "backend/app/api/routers/reports.py": {
+      "size_bytes": 3668,
+      "sha256": "4c746e40fe7b05e48dcf95b429245c3b1616135f454f6d1c451c15e6a4bd073d"
+    },
+    "backend/app/api/routers/resolution.py": {
+      "size_bytes": 17158,
+      "sha256": "cf00ea233c394e1fe59995ed6d0fa531734653b7b992ddfd35c12a06bb50a019"
+    },
+    "backend/app/api/routers/retention.py": {
+      "size_bytes": 3455,
+      "sha256": "4c14eaedfe487ff5398fed381fa7ac0b98ae48d3cda2803532712816816bf49b"
+    },
+    "backend/app/api/routes.py": {
+      "size_bytes": 1245,
+      "sha256": "ff8141cf347bd8aafb94feb85c51d3743780680c46e260965f2628b4cfaefb68"
+    },
+    "backend/app/core/auth.py": {
+      "size_bytes": 12722,
+      "sha256": "74dda8904a65379e3149a54634e343f279033cf7b029452057e2c8ba73dac186"
+    },
+    "backend/app/core/normalization.py": {
+      "size_bytes": 9361,
+      "sha256": "d70db5be6f88571dfcd9db80a7c9e51802566b8bf18b654244bed8188477e9cb"
+    },
+    "backend/app/core/retention.py": {
+      "size_bytes": 7662,
+      "sha256": "843c62f28f0dbd52a1d15de55fc93be175b2be371256159bb9ed1f8de9d95a01"
+    },
+    "backend/app/core/security.py": {
+      "size_bytes": 3825,
+      "sha256": "e762d8daf38f32a83f276c8ba3b3cd27925a865cb75282079362ca35c049efb8"
+    },
+    "backend/app/db/__init__.py": {
+      "size_bytes": 19,
+      "sha256": "6a302fe1ae796a30a3fbbb4fe06d69fc1993acfb6688353607a65488be63453f"
+    },
+    "backend/app/db/database.py": {
+      "size_bytes": 1086,
+      "sha256": "32cdc4237e3e17f7097ef423c7c23dd20d52c9d421f96c8705fafca89a668475"
+    },
+    "backend/app/db/models.py": {
+      "size_bytes": 17986,
+      "sha256": "8b56052da1597032e1c3c1c30066c091665f0268aadfc562efcfb83d08434a63"
+    },
+    "backend/app/db/repository.py": {
+      "size_bytes": 22699,
+      "sha256": "98ddc899bc7c2505e7a36eacaddb5d376f83d26d44849aade0faad0e898bf90b"
+    },
+    "backend/app/discrepancy/engine.py": {
+      "size_bytes": 26007,
+      "sha256": "e15da12125c2f88090f0d0ba071cef466f1cd46a11f8dfd529a2f4e069a15a74"
+    },
+    "backend/app/discrepancy/rules_extended.py": {
+      "size_bytes": 67465,
+      "sha256": "041c4a2d57fb700ab9a8bd7eba7d5959e160c7d44fa656cfc0e114316b840a8a"
+    },
+    "backend/app/document_processing/jobs.py": {
+      "size_bytes": 6754,
+      "sha256": "d14a984f07a14e47329c1f916c3ed56d16eb1461f7b90136dd94c9204299ecd3"
+    },
+    "backend/app/document_processing/ocr.py": {
+      "size_bytes": 10511,
+      "sha256": "55a4e5dd35fe6ffec11f05beaa095730ee3f9892f09084fb8ab3c1b6c9c5e3fb"
+    },
+    "backend/app/document_processing/parser.py": {
+      "size_bytes": 40655,
+      "sha256": "bb82b1650fda4d274bb35d9228b595270854a7641a4ab9a396355ff2d95f3323"
+    },
+    "backend/app/main.py": {
+      "size_bytes": 1582,
+      "sha256": "a00829e615107b8e14b35e48db755944e1d3e1df76ebe6dd650f3079fc657782"
+    },
+    "backend/app/models/schemas.py": {
+      "size_bytes": 10064,
+      "sha256": "357a205bbe23ec95cfd78cafeaf346b1d883d55e2f7de0266efa75c8cf39c858"
+    },
+    "backend/app/ownership/resolver.py": {
+      "size_bytes": 16713,
+      "sha256": "2aeb006251669818ae145af7b37d470f9fc29399c3aa7b7b0e227c20bc098e53"
+    },
+    "backend/app/reporting/pdf_generator.py": {
+      "size_bytes": 13827,
+      "sha256": "07aefb8604d6eb5f1e49ac6cad0f4fac93bbaceb7d253c20fc223d3bd005f507"
+    },
+    "backend/app/resolution/__init__.py": {
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "backend/app/resolution/catalog.py": {
+      "size_bytes": 22726,
+      "sha256": "fb98d7babfc9fc6ba3be3ce69a73d6d2e06440c9bfa029febe159968114ecfc9"
+    },
+    "backend/app/resolution/planner.py": {
+      "size_bytes": 19681,
+      "sha256": "cb112c37ade743f41e8c456b90c670ab48d739066af84d694dcaf8b66d4c5804"
+    },
+    "backend/app/services/__init__.py": {
+      "size_bytes": 19,
+      "sha256": "c3f13c40ae919ef292bd4f3ae9e0def01091576eab026e1ddd1f98834e8e5825"
+    },
+    "backend/app/services/geo_overlap.py": {
+      "size_bytes": 16417,
+      "sha256": "1ebf88a49719fe7af880901868eeb9f1b42c717056ef197c9c5608f5f6d73dd0"
+    },
+    "backend/app/services/gis_qa.py": {
+      "size_bytes": 11612,
+      "sha256": "328f3fc809651c936d970c801a4e04168653051113de9af705efcc9008af25e8"
+    },
+    "backend/app/services/legal_rag.py": {
+      "size_bytes": 10345,
+      "sha256": "eeca541d8855a837db9c05fb44078cf496c6bd69254fb9250bc2c00188481488"
+    },
+    "backend/app/services/valuation.py": {
+      "size_bytes": 3802,
+      "sha256": "18f8cbd6e210be6e98c3e37b684e85fda8ebbecd2c07b5b538c47d34a0494bd1"
+    },
+    "backend/app/workflows/__init__.py": {
+      "size_bytes": 20,
+      "sha256": "982b8f1baa1b897cd6aebbe616bed46b9d2831c6734b48f723e07fbb440acd08"
+    },
+    "backend/app/workflows/pipeline.py": {
+      "size_bytes": 29681,
+      "sha256": "87582aeec3cb021d80dbee2c8733f81c173521d3b2fe4a7914c681678ee5d5ed"
+    },
+    "backend/app/workflows/verifier.py": {
+      "size_bytes": 7788,
+      "sha256": "07c96da622eeb786173326313dc48dbd3b65f16a42413ab96a85a557e0b77ce9"
+    },
+    "backend/requirements.txt": {
+      "size_bytes": 355,
+      "sha256": "9d476acc3597efd1f2a2f0b56220e97377cb35915015d2c5ed851667d374bcef"
+    },
+    "backend/scripts/create_demo_documents.py": {
+      "size_bytes": 37469,
+      "sha256": "413548dbfde0cdcfc59b57306c21fc4ca3cf18232ae495445a2974d19ec2f051"
+    },
+    "backend/scripts/evaluate_discrepancies.py": {
+      "size_bytes": 4706,
+      "sha256": "ae280201c771bf0f02aead1721eab3680d954cf72b9106a1c19e179ba516c750"
+    },
+    "backend/scripts/evaluate_extraction.py": {
+      "size_bytes": 6052,
+      "sha256": "10726d3bbb5cba915ed0c52f914db0d9145af330bda691e76c301a0686b99e4f"
+    },
+    "backend/scripts/evaluate_stress_benchmarks.py": {
+      "size_bytes": 22044,
+      "sha256": "5518e73561de45f1d9c0547ee3d069b7d2194756ea12b9cd0abdc9bb3562e244"
+    },
+    "backend/scripts/export_demo_snapshot.py": {
+      "size_bytes": 4025,
+      "sha256": "b93056d02ab0b1fa7288d077d05209e919a0eef9c49cc24bb328bffe4e221c0e"
+    },
+    "backend/scripts/run_retention.py": {
+      "size_bytes": 1901,
+      "sha256": "fd111aa0b92c48412765bbb340d75116791a813ce9d2e9fafcda1951274daf41"
+    },
+    "backend/tests/test_api_and_security.py": {
+      "size_bytes": 21694,
+      "sha256": "fb814d1097810da8c5001cf18d45c873fbac72804357275aaab84204fbb8d549"
+    },
+    "backend/tests/test_discrepancy.py": {
+      "size_bytes": 1837,
+      "sha256": "adc0dfae838c68e9df0f4bca4f6b08d1ecb597398d11a7b5fea21ca192cd7569"
+    },
+    "backend/tests/test_extended_rules.py": {
+      "size_bytes": 30889,
+      "sha256": "be77e9c3e9ada74715d2a5b46195a332e66f1e68d518f9ca3bc843ba29a7aa34"
+    },
+    "backend/tests/test_geo_overlap.py": {
+      "size_bytes": 11276,
+      "sha256": "f88e4ab86b8f4d9781dead2899a10ad6c0ba13421c5e02182a3f531bbc24986e"
+    },
+    "backend/tests/test_normalization.py": {
+      "size_bytes": 2237,
+      "sha256": "db1921cc5d4474cc85105f6a8af09b738be27ea112b6058521b02f5ad0936e63"
+    },
+    "backend/tests/test_phase1_jobs_versions_retention.py": {
+      "size_bytes": 15900,
+      "sha256": "2d23a2aef8eb73baac33cff23c38d4be67557f39ea1514d5fc3a7ca6b349b058"
+    },
+    "backend/tests/test_phase3_ocr_langgraph_verifier.py": {
+      "size_bytes": 17662,
+      "sha256": "3ccc6028b25f08e6eab07a3eb3528c5cbaf178eab16ce12a505c5edc4f8554a5"
+    },
+    "backend/tests/test_phase4_stress_benchmarks.py": {
+      "size_bytes": 2467,
+      "sha256": "cbd678619c39af3424a1e7ed1d753c0cc479bfc06872e6057fed7cfd150fb2d0"
+    },
+    "backend/tests/test_resolution_workflow.py": {
+      "size_bytes": 33284,
+      "sha256": "d21314007ea649ccced0dc844ef33ef26da8b4ba090aad75736d90c784bab7cd"
+    },
+    "docker-compose.yml": {
+      "size_bytes": 1112,
+      "sha256": "96bef9d0cc3dd23c4249e9270cc8300d21346b44cd51e3b51fe848ed04824dd9"
+    },
+    "docs/DIAGRAMS_README.md": {
+      "size_bytes": 1216,
+      "sha256": "789f554c253b9eb167d5d09577c2c70bbcf9b73df847061a3fccee695783d380"
+    },
+    "docs/demo_video_thumbnail.png": {
+      "size_bytes": 446066,
+      "sha256": "7f3e2026bdb0be6d099d334f109f71658662b0d6292371d331d7ec8362f74a1b"
+    },
+    "docs/evaluation.md": {
+      "size_bytes": 9744,
+      "sha256": "3c539b1efdbf83b58b020193b84e081873cefbbc7b9301d982eb0e4a80a3422a"
+    },
+    "docs/flow.svg": {
+      "size_bytes": 11918,
+      "sha256": "38cd9783ff1efbafec48630b02b35b90a815d566837b3aa2781beff4f981620f"
+    },
+    "docs/specification.svg": {
+      "size_bytes": 9505,
+      "sha256": "bba3050d07f2d05aca5ff7cabf7732daecd587bf27a16a2eae1d6e10db6f3117"
+    },
+    "render.yaml": {
+      "size_bytes": 535,
+      "sha256": "087d40e0b93d823703e91ef8b99bcf9f593af051e5ed7388b142cf8b3caedb25"
+    },
+    "slides/BhoomiAI_Slide_01_Cover.png": {
+      "size_bytes": 629537,
+      "sha256": "1ec29f39f8427c884ae130fc7390f2ed0072a05d8b3f76237cdacbac3dc8fdf9"
+    },
+    "slides/BhoomiAI_Slide_02_Family_Problem.png": {
+      "size_bytes": 440809,
+      "sha256": "8b72a4bb4738484552394c2736589431e9b1d5521bd1f56ac3d42c9e27f98c23"
+    },
+    "slides/BhoomiAI_Slide_03_Existing_Failures.png": {
+      "size_bytes": 476014,
+      "sha256": "0864c17ac51f712f331d6b4f172f860d5c2bc76bfc3d6527ce888afdad9267af"
+    },
+    "slides/BhoomiAI_Slide_04_The_Agent.png": {
+      "size_bytes": 496556,
+      "sha256": "b31105d3683bbbd27ebcd811ef4e92754b64a3f2e1a70817521811a369d70ef0"
+    },
+    "slides/BhoomiAI_Slide_05_Voice_And_Assisted.png": {
+      "size_bytes": 539480,
+      "sha256": "add77f3cf1c74a609d34da31c454f8052067d8fb9674281b33996ca5f5ca3e47"
+    },
+    "slides/BhoomiAI_Slide_06_Live_Vs_Simulated_And_Consent.png": {
+      "size_bytes": 472042,
+      "sha256": "9dd2eb592a5c8f2504a40462c3947f74a783a0f55bf102714d020b172cacb7ef"
+    },
+    "slides/BhoomiAI_Slide_07_Trust_And_Benchmark.png": {
+      "size_bytes": 465699,
+      "sha256": "7db8e3f80f59e4f4df4b0f0b9cb7a5edb1a472f51bf90ba2dfc07acdb8361c7f"
+    },
+    "slides/BhoomiAI_Slide_08_Business_Model.png": {
+      "size_bytes": 457286,
+      "sha256": "3195e04385207018b319195a3bca369fc59e3fa20fe6ba73bf0f55d8cc28f0c9"
+    },
+    "slides/BhoomiAI_Slide_09_Field_Research_And_90Days.png": {
+      "size_bytes": 473790,
+      "sha256": "8c2916b69bdee72ab049d44e48717b7064930618b089379fae889b7ea4de06eb"
+    },
+    "slides/BhoomiAI_Slide_10_The_Ask.png": {
+      "size_bytes": 485690,
+      "sha256": "31963ce920690006f3bd17088ef09a3f194a73f07493eb4444ddbeeecb747753"
+    },
+    "webapp/Dockerfile": {
+      "size_bytes": 268,
+      "sha256": "6de7276e1433a5ebe8200ea5894a4d9a5f5297caa5ea334160aabb6bd0b5e441"
+    },
+    "webapp/index.html": {
+      "size_bytes": 715,
+      "sha256": "f9683e37468da3ead243844f83f3e7a784d40bb23ad7c5190d1dc821a14ff95a"
+    },
+    "webapp/nginx.conf": {
+      "size_bytes": 325,
+      "sha256": "dbac192f69b2dc73185a559aafd77d62063e00dd3095a201aec7af54c3908166"
+    },
+    "webapp/package-lock.json": {
+      "size_bytes": 109129,
+      "sha256": "bc7771ce5553629f81f24e148eef01daab255da4db3c7bd837e16efa4ba6f0c1"
+    },
+    "webapp/package.json": {
+      "size_bytes": 716,
+      "sha256": "aeffc08d495064eaece95f8b0a95de058bb7f24b4af549512363e847c7fdfc51"
+    },
+    "webapp/public/BhoomiAI_Demo_Thumb.png": {
+      "size_bytes": 446066,
+      "sha256": "7f3e2026bdb0be6d099d334f109f71658662b0d6292371d331d7ec8362f74a1b"
+    },
+    "webapp/public/demo-snapshot/case_BHOOMI-CLEAN-002.json": {
+      "size_bytes": 23563,
+      "sha256": "75b3585ac6606a16796f0b1f7bdddc08402ae30d1a3558d100de36f43b0c1a12"
+    },
+    "webapp/public/demo-snapshot/case_BHOOMI-DEMO-001.json": {
+      "size_bytes": 41213,
+      "sha256": "2ab625aae3c113b88d04dff5bda4c169fb21b8437c66d624f096f9c710051ef9"
+    },
+    "webapp/public/demo-snapshot/cases.json": {
+      "size_bytes": 713,
+      "sha256": "fa4d5b5b5d572a83748c06730f6b41f951630de6c589fa9ff0ce07f29ed1d325"
+    },
+    "webapp/public/demo-snapshot/evaluation.json": {
+      "size_bytes": 7653,
+      "sha256": "3552d17624c0668d8d948df1afe4961dfa92d5bf54dbea3e7a0106772f3da86c"
+    },
+    "webapp/public/demo-snapshot/gis_BHOOMI-CLEAN-002.json": {
+      "size_bytes": 423,
+      "sha256": "d7cfd6fb9588da502568fe0d7c94c991d3525bf6a21b314d6d45f8b7514b1c3c"
+    },
+    "webapp/public/demo-snapshot/gis_BHOOMI-DEMO-001.json": {
+      "size_bytes": 424,
+      "sha256": "4923bb70e155a605a94cfb2e5f04fefb4c2df309790b46e0f6e8b2837ed36773"
+    },
+    "webapp/public/demo-snapshot/gis_demo_BHOOMI-CLEAN-002.json": {
+      "size_bytes": 5194,
+      "sha256": "7bb94439ac47a01761c2050a823f7038fec1d5e79264dbe174783f3cee0dceac"
+    },
+    "webapp/public/demo-snapshot/gis_demo_BHOOMI-DEMO-001.json": {
+      "size_bytes": 5194,
+      "sha256": "673182c01355f9e3f4283fbd3ff5a82978d275fdc00093609f968a4657589c6e"
+    },
+    "webapp/public/demo-snapshot/legal_sources.json": {
+      "size_bytes": 4795,
+      "sha256": "21a3e6e48efc4bae4ffe3e9c1e289489baf9d58004efa67805fb2fcadcefd3a2"
+    },
+    "webapp/public/demo-snapshot/ownership_BHOOMI-CLEAN-002.json": {
+      "size_bytes": 4315,
+      "sha256": "7763711d5fdc274b83af0d8c4bdeb90731dc9caf9806538acf902aa0cdcda4eb"
+    },
+    "webapp/public/demo-snapshot/ownership_BHOOMI-DEMO-001.json": {
+      "size_bytes": 6395,
+      "sha256": "6761389eec6e7e1cad56c15ea6ab23266599bad1fe5601116c541124c02e39c2"
+    },
+    "webapp/public/demo-snapshot/pages/doc-30f4f927_p1.png": {
+      "size_bytes": 103400,
+      "sha256": "25b0115162b8df9fab0d6482999e538a784783bb47b99ca24a9a674367591c8f"
+    },
+    "webapp/public/demo-snapshot/pages/doc-6191bc42_p1.png": {
+      "size_bytes": 100138,
+      "sha256": "127b26f26f289ea5954e6a4d8451486887713848b16dd6e709db7af36771d9ae"
+    },
+    "webapp/public/demo-snapshot/pages/doc-99dd8fae_p1.png": {
+      "size_bytes": 107901,
+      "sha256": "3a008c24ef007440fcb1f1315466ca31d88cac9f5c7f453af2b04f2093a2888c"
+    },
+    "webapp/public/demo-snapshot/pages/doc-a20f41ac_p1.png": {
+      "size_bytes": 109279,
+      "sha256": "90f36d359e555616befa02735fdf3020ada18b9058f1dbe9ee292de6348147b2"
+    },
+    "webapp/public/demo-snapshot/pages/doc-ccf7a89a_p1.png": {
+      "size_bytes": 142837,
+      "sha256": "0778d519df5337ba4dd24233cce68babb23d9bf05264d59278f8d1ae940dd949"
+    },
+    "webapp/public/demo-snapshot/pages/doc-d16ad549_p1.png": {
+      "size_bytes": 127345,
+      "sha256": "f219afe4084541775c2aabaa55362576a7141820281876bf3e497c36f1cef961"
+    },
+    "webapp/public/demo-snapshot/pages/doc-d894c143_p1.png": {
+      "size_bytes": 86491,
+      "sha256": "32ceaf314363178d0b78e56106f4bcbe5c52dfed01bccb788334c266fd39fcdf"
+    },
+    "webapp/public/demo-snapshot/pages/doc-eb14b6a3_p1.png": {
+      "size_bytes": 125932,
+      "sha256": "1dd112c34441f7e2a6e5db85293e01d3e9d3a850869f34f4e160b6cfe98b45e7"
+    },
+    "webapp/public/demo-snapshot/reports/BHOOMI-CLEAN-002.pdf": {
+      "size_bytes": 6588,
+      "sha256": "dd3481ff9d282a4211b4756b26aac4f4526d2c3bb05737758e30a647004fc764"
+    },
+    "webapp/public/demo-snapshot/reports/BHOOMI-DEMO-001.pdf": {
+      "size_bytes": 10900,
+      "sha256": "3553b38958b6b9a7be1a64095653530392b7645db6dc503ab1a500c828b39297"
+    },
+    "webapp/public/demo-snapshot/reviewer_queue.json": {
+      "size_bytes": 3772,
+      "sha256": "8beb5d656b8253bbff47784156fb8f40a263310bc4a7a4fda0de2232f08e5aae"
+    },
+    "webapp/public/demo-snapshot/valuation_BHOOMI-CLEAN-002.json": {
+      "size_bytes": 704,
+      "sha256": "7b9c046b06e2602b15afd3e2486f2ffadf17dd22cffe847d3dfb6f72e4537ef1"
+    },
+    "webapp/public/demo-snapshot/valuation_BHOOMI-DEMO-001.json": {
+      "size_bytes": 699,
+      "sha256": "bd490aa5d5003547f20e244347a7027f2403857f2c1f2ab3bcee4481d0f72e74"
+    },
+    "webapp/public/demo-snapshot/valuation_demo_BHOOMI-CLEAN-002.json": {
+      "size_bytes": 1948,
+      "sha256": "f6f7b8e4f361e71c1e218c9e858341aab1a5c93292b34ddda0813fbf61d92a59"
+    },
+    "webapp/public/demo-snapshot/valuation_demo_BHOOMI-DEMO-001.json": {
+      "size_bytes": 1943,
+      "sha256": "d8057b0d42317612c57c9948056226b719a0b1a2ccd267e1a19b7166005d0425"
+    },
+    "webapp/public/demo-video.html": {
+      "size_bytes": 8000,
+      "sha256": "0025f5d2881398b6e0e92bbfc92b293cb92e976f1465383b4828ecedf6ca6488"
+    },
+    "webapp/public/images/cadaster-map.jpg": {
+      "size_bytes": 168364,
+      "sha256": "ab2695b024d459eae341746f703544d3301f256d20eb88539d4531b5efef03d5"
+    },
+    "webapp/public/images/cma-avatar-1.jpg": {
+      "size_bytes": 2223,
+      "sha256": "0233ce406c7b89fa51fa4cf211a5a29cd00ae946a52034286be556c16f3f6920"
+    },
+    "webapp/public/images/cma-avatar-2.jpg": {
+      "size_bytes": 1870,
+      "sha256": "4b92423e9cdef17c1c61178bc7bdeec6a9ba83f50f21cee8f6d826748d2303eb"
+    },
+    "webapp/public/images/cma-avatar-3.jpg": {
+      "size_bytes": 1955,
+      "sha256": "01c936f60dc4a75fde596aa890f35e0b0c61c8da242f00cc25404ffe83137c19"
+    },
+    "webapp/public/images/cma-avatar-top.jpg": {
+      "size_bytes": 1280,
+      "sha256": "4fe30297c7ba53714e44b8c7e08ed1c695b42e64394a3fe3ef0d0f82608a4c06"
+    },
+    "webapp/public/images/cma-house-1.jpg": {
+      "size_bytes": 6558,
+      "sha256": "47a2d58a2d360b8104e447c85aa48eee14b581939ffa3e28ee82016634f59d7e"
+    },
+    "webapp/public/images/cma-house-2.jpg": {
+      "size_bytes": 6723,
+      "sha256": "e6966be6549c91f8eef9b4bd6f00e3ee4b8ad7ef178f927ed34aefcba54dcea2"
+    },
+    "webapp/public/images/cma-house-3.jpg": {
+      "size_bytes": 6841,
+      "sha256": "7ad0e3272ad9303cf92b1ad9f1934aa68e41583cebfe69abeeafa170c95c4f3e"
+    },
+    "webapp/public/images/oxland-avatar.jpg": {
+      "size_bytes": 1109,
+      "sha256": "f263774bb93883f8dbedbd81553fe773dbe06cc9452a4b1c30782a3665ab2815"
+    },
+    "webapp/public/images/streetview.jpg": {
+      "size_bytes": 11545,
+      "sha256": "db935975c1ab8a312c5f43f82f6c3a5b4f9f7570ca89e511323cee5f48aa8578"
+    },
+    "webapp/src/App.tsx": {
+      "size_bytes": 2702,
+      "sha256": "7e8799dc96541fb7f4042ad8f8ab60b8d7b6501bf2468d29c0df9480c8418e1c"
+    },
+    "webapp/src/components/BhoomiShell.tsx": {
+      "size_bytes": 28349,
+      "sha256": "9ccc2def62780c5f92a04086d972eabc2f9c1b281e610965bd2e96098ae91f6b"
+    },
+    "webapp/src/components/DocumentEvidenceModal.tsx": {
+      "size_bytes": 16603,
+      "sha256": "92d4cb59736c30dd93be9f0bf1ca4e24a61ac0f59217764ddc885801fcf642de"
+    },
+    "webapp/src/components/gis/LeafletParcelMap.tsx": {
+      "size_bytes": 10010,
+      "sha256": "8e9811355c634cdb6c56966e6caac7e61320c417e62fea4c98f01aef4c94a680"
+    },
+    "webapp/src/components/ownership/OwnershipFlowGraph.tsx": {
+      "size_bytes": 7065,
+      "sha256": "b934e3986fc98b78c5a64a0963da1c63ba5b4a809d46e33b2ecc03930c6ee697"
+    },
+    "webapp/src/components/title-report/AuditDataSections.tsx": {
+      "size_bytes": 15032,
+      "sha256": "e4180b2ca068093c321092edbc1a07f95b89a1e9cfccf6c58177c3ab586260ac"
+    },
+    "webapp/src/components/title-report/DiscrepancyRegisterSection.tsx": {
+      "size_bytes": 11293,
+      "sha256": "9694264c2ab5903c10b36d4ddcfd327dd5aa398b95003f2e946cfcfb4d221f3d"
+    },
+    "webapp/src/components/title-report/LegalReferenceSection.tsx": {
+      "size_bytes": 4646,
+      "sha256": "5f84da1c732e89ae41b47cc5a7556f10d4e77741f6bc715bb600e5ea14199d0e"
+    },
+    "webapp/src/components/title-report/ReportHeaderBar.tsx": {
+      "size_bytes": 3829,
+      "sha256": "1fbd9ab7f1f38a63397f744b5abd6b7f66e01197c29c8b1884b8f145915fd67f"
+    },
+    "webapp/src/components/title-report/ReportSidebarNav.tsx": {
+      "size_bytes": 3993,
+      "sha256": "664e8776b21ecace6c13f904fa210a4a0993bd1b89c2b36d9da52e78f7a3c3ce"
+    },
+    "webapp/src/components/title-report/types.ts": {
+      "size_bytes": 2795,
+      "sha256": "0c17507637f3e3c619da9e1f87a9d14351c4351bb43920e193dbb11987d405c4"
+    },
+    "webapp/src/context/BhoomiContext.tsx": {
+      "size_bytes": 18433,
+      "sha256": "a8eed22151b45c5245b28b73db262012ee4d17c60c96e351acb3ad4e4e36dc23"
+    },
+    "webapp/src/i18n/strings.ts": {
+      "size_bytes": 14732,
+      "sha256": "f185a3470d9756578ec7f309568f7bf77d3653bf355e83d816fdb2df484d43a6"
+    },
+    "webapp/src/index.css": {
+      "size_bytes": 776,
+      "sha256": "6da3b3701fd2547c90f2ed1f7bb9621e5b2e93bc554ee80d8dae62ae355533b9"
+    },
+    "webapp/src/lib/staticDemoApi.ts": {
+      "size_bytes": 17857,
+      "sha256": "69dd29313637e10834d45ee206a52181794180aec4f38d7d8425ec50ae6f6729"
+    },
+    "webapp/src/main.tsx": {
+      "size_bytes": 236,
+      "sha256": "14a10dee4aaa2130d9f57c136db7f16f95f524d60d77146b17776e91c2ab626c"
+    },
+    "webapp/src/pages/DashboardPage.tsx": {
+      "size_bytes": 36715,
+      "sha256": "4a14e9b5bd77c55e12b82c7ec7aee96339dc4560a38a870789be81e909870155"
+    },
+    "webapp/src/pages/DocumentsPage.tsx": {
+      "size_bytes": 35136,
+      "sha256": "4a6d7b125859eeebe320e7acd498ae75f16a34fa254a726102c89ba5086647ac"
+    },
+    "webapp/src/pages/GisPage.tsx": {
+      "size_bytes": 21845,
+      "sha256": "cf38f6f6301efec67ab08f74a87c9b5fc1ed680e90cca83bcf5d9ea8cf8334b6"
+    },
+    "webapp/src/pages/OwnershipPage.tsx": {
+      "size_bytes": 23971,
+      "sha256": "73d53f1a39cc4fe19ab10b93e005f3ca174acc6dc781a8e1f0474c2b1cabe4d0"
+    },
+    "webapp/src/pages/ResolvePage.tsx": {
+      "size_bytes": 22335,
+      "sha256": "7a01b537ab6cedc6e1b85790a12ec38591575e759c51b77e6ecfafd4b9021048"
+    },
+    "webapp/src/pages/TitleReportPage.tsx": {
+      "size_bytes": 7950,
+      "sha256": "f2670ab1ff7422f79b9488f09ae4cd55c2147eb1e1015526966bf6a799a3c6f7"
+    },
+    "webapp/src/pages/ValuationPage.tsx": {
+      "size_bytes": 20178,
+      "sha256": "e113edd08cb42c0620f43f0e5c07f71950fd250fa548d5e7b9979dd25814e896"
+    },
+    "webapp/src/types/bhoomi.ts": {
+      "size_bytes": 6022,
+      "sha256": "04557242b64e9519eabcc80bd2414fbe8c4ab55bc0b1c4a17aaec84603f99cc8"
+    },
+    "webapp/src/vite-env.d.ts": {
+      "size_bytes": 38,
+      "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
+    },
+    "webapp/tsconfig.json": {
+      "size_bytes": 471,
+      "sha256": "f9ffc95048fd70f7b080770dda4c3e7af79a35046029031ef986190d1fef12be"
+    },
+    "webapp/vite.config.ts": {
+      "size_bytes": 906,
+      "sha256": "8217e7f29fb5c352caed4a080f2afe051f58ba5ab932cebf024823222a921c75"
+    }
+  }
+}

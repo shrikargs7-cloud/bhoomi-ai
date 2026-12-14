@@ -7,6 +7,7 @@
 """
 
 import os
+import pytest
 import tempfile
 from typing import Any, Dict
 
@@ -80,8 +81,10 @@ def _render_rotated_rtc_png(path: str, angle_deg: float = -2.2) -> None:
 
 
 def _write_kannada_pdf(path: str, lines: list[str]) -> None:
-    kn_font_path = "/System/Library/Fonts/Supplemental/Kannada Sangam MN.ttc"
-    assert os.path.exists(kn_font_path), "Kannada Sangam MN.ttc required for digital Kannada test PDF"
+    from app.core.fonts import kannada_font_path
+    kn_font_path = kannada_font_path()
+    if not kn_font_path:
+        pytest.skip("Install Noto Sans Kannada or set BHOOMI_KANNADA_FONT for digital Kannada fixture")
     if "KannadaTestFont" not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont("KannadaTestFont", kn_font_path, subfontIndex=0))
 
@@ -95,6 +98,9 @@ def _write_kannada_pdf(path: str, lines: list[str]) -> None:
 
 
 def test_opencv_preprocess_and_tesseract_ocr_on_rotated_scan_image():
+    from app.document_processing.ocr import get_available_ocr_languages
+    if "eng" not in get_available_ocr_languages():
+        pytest.skip("Install Tesseract and the eng language data for OCR integration tests")
     with tempfile.TemporaryDirectory() as tmpdir:
         png_path = os.path.join(tmpdir, "scanned_rtc_tilted.png")
         _render_rotated_rtc_png(png_path, angle_deg=-2.2)
@@ -124,6 +130,9 @@ def test_opencv_preprocess_and_tesseract_ocr_on_rotated_scan_image():
 
 
 def test_scanned_image_only_pdf_uses_ocr_fallback():
+    from app.document_processing.ocr import get_available_ocr_languages
+    if "eng" not in get_available_ocr_languages():
+        pytest.skip("Install Tesseract and the eng language data for OCR integration tests")
     with tempfile.TemporaryDirectory() as tmpdir:
         png_path = os.path.join(tmpdir, "page1.png")
         pdf_path = os.path.join(tmpdir, "image_only_rtc.pdf")

@@ -1,0 +1,45 @@
+test_ambiguous_release_clears_neither (test_policies.ChargeTests.test_ambiguous_release_clears_neither) ... ok
+test_bank_alone_never_clears (test_policies.ChargeTests.test_bank_alone_never_clears) ... ok
+test_duplicate_charge_representations (test_policies.ChargeTests.test_duplicate_charge_representations) ... ok
+test_kannada_reference_digits (test_policies.ChargeTests.test_kannada_reference_digits) ... ok
+test_negated_release (test_policies.ChargeTests.test_negated_release) ... ok
+test_reference_token_boundary (test_policies.ChargeTests.test_reference_token_boundary) ... ok
+test_release_before_charge (test_policies.ChargeTests.test_release_before_charge) ... ok
+test_same_bank_one_discharge (test_policies.ChargeTests.test_same_bank_one_discharge) ... ok
+test_unrelated_single_charge (test_policies.ChargeTests.test_unrelated_single_charge) ... ok
+test_wrong_lender_blocks_exact_reference (test_policies.ChargeTests.test_wrong_lender_blocks_exact_reference) ... ok
+test_wrong_parcel_blocks_exact_reference (test_policies.ChargeTests.test_wrong_parcel_blocks_exact_reference) ... ok
+test_metric_counts_false_negatives (test_policies.DatasetModelTests.test_metric_counts_false_negatives) ... ok
+test_model_training_learns_not_constant (test_policies.DatasetModelTests.test_model_training_learns_not_constant) ... ok
+test_model_unknown_abstention (test_policies.DatasetModelTests.test_model_unknown_abstention) ... ok
+test_same_name_cannot_auto_merge (test_policies.DatasetModelTests.test_same_name_cannot_auto_merge) ... ok
+test_seed_reproducibility_and_validation (test_policies.DatasetModelTests.test_seed_reproducibility_and_validation) ... ok
+test_binding_exact_document_version_hash_fields_issue_run (test_policies.EvidenceTests.test_binding_exact_document_version_hash_fields_issue_run) ... ok
+test_canonical_order (test_policies.EvidenceTests.test_canonical_order) ... ok
+test_doc_reorder_does_not_change_snapshot (test_policies.EvidenceTests.test_doc_reorder_does_not_change_snapshot) ... ok
+test_every_consequential_change_invalidates (test_policies.EvidenceTests.test_every_consequential_change_invalidates) ... ok
+test_issue_specific_release_evidence (test_policies.EvidenceTests.test_issue_specific_release_evidence) ... ok
+test_old_unbound_approval_is_invalid (test_policies.EvidenceTests.test_old_unbound_approval_is_invalid) ... ok
+test_same_rule_different_issue_cannot_inherit_review (test_policies.EvidenceTests.test_same_rule_different_issue_cannot_inherit_review) ... ok
+test_stable_issue_ids (test_policies.EvidenceTests.test_stable_issue_ids) ... ok
+test_unrelated_death_certificate_cannot_resolve_mortgage (test_policies.EvidenceTests.test_unrelated_death_certificate_cannot_resolve_mortgage) ... ok
+test_bad_coordinates_rejected (test_policies.GeometryTests.test_bad_coordinates_rejected) ... ok
+test_holes_preserved (test_policies.GeometryTests.test_holes_preserved) ... ok
+test_multipolygon_parts_preserved (test_policies.GeometryTests.test_multipolygon_parts_preserved) ... ok
+test_parcel_identity_scoped_by_location (test_policies.GeometryTests.test_parcel_identity_scoped_by_location) ... ok
+test_rotated_boxes_clipped_and_flagged (test_policies.GeometryTests.test_rotated_boxes_clipped_and_flagged) ... ok
+test_unclosed_or_short_rings_rejected (test_policies.GeometryTests.test_unclosed_or_short_rings_rejected) ... ok
+test_unsupported_crs_rejected (test_policies.GeometryTests.test_unsupported_crs_rejected) ... ok
+test_every_farmer_status_keeps_active_blocker (test_resolution.PlannerTests.test_every_farmer_status_keeps_active_blocker) ... ok
+test_every_farmer_status_keeps_vanished_blocker (test_resolution.PlannerTests.test_every_farmer_status_keeps_vanished_blocker) ... ok
+test_exact_bound_approval_resolves (test_resolution.PlannerTests.test_exact_bound_approval_resolves) ... ok
+test_failures_preserved (test_resolution.PlannerTests.test_failures_preserved) ... ok
+test_missing_evidence_never_passes (test_resolution.PlannerTests.test_missing_evidence_never_passes) ... ok
+test_reviewer_rejection_has_precedence (test_resolution.PlannerTests.test_reviewer_rejection_has_precedence) ... ok
+test_stale_approval_does_not_resolve (test_resolution.PlannerTests.test_stale_approval_does_not_resolve) ... ok
+test_unrelated_upload_does_not_resolve (test_resolution.PlannerTests.test_unrelated_upload_does_not_resolve) ... ok
+
+----------------------------------------------------------------------
+Ran 40 tests in 0.061s
+
+OK

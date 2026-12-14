@@ -1,0 +1,26 @@
+{
+  "counts": {
+    "cases": 120,
+    "documents": 720,
+    "entity_pairs": 600,
+    "gis": 120,
+    "raster_images": 0,
+    "svg_pages": 720
+  },
+  "file_sha256": {
+    "cases.jsonl": "3f1eb0d4f9118b135062adcbaa1819a71d9268daa54d56864e159d940b646ce2",
+    "documents.jsonl": "287704a15fe482539e848cd6b6619db92263a3bab1e6515e3212139ccbdd3c46",
+    "entity_pairs.jsonl": "a1ee3f56cad3b22e285bd263fd40c2818c6bee8c78d013f1fd638bb404395d75",
+    "gis.jsonl": "83ab564aa1aa14f8a6ae087b4b7ea809ce973a9235adc41f4d825ba8c01547aa"
+  },
+  "license": "CC0-1.0 (generated fictional fixtures only)",
+  "limits": [
+    "No real land records",
+    "Scenario tags are not complete 16-rule ground truth",
+    "No handwritten Kannada or real OCR validation"
+  ],
+  "seed": 42,
+  "split_policy": "Case-level 70/15/15; pair groups isolated; separate heading templates per split",
+  "synthetic": true,
+  "version": "bhoomibench-0.1"
+}

@@ -22,7 +22,8 @@ def main() -> None:
     pages_dir.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
 
-    headers = {"X-Demo-Role": "reviewer"}
+    # Demo snapshots are exported from public synthetic demo cases only.
+    headers = {}
 
     with TestClient(app) as client:
         r = client.post("/api/cases/reset-demo", headers=headers)

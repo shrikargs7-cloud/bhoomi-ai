@@ -1,98 +1,69 @@
-# BhoomiAI — Land Readiness, Remedy & Collateral Intelligence Agent
+# BhoomiAI 2.0 — development increment
 
-[![Live Hosted Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-1E8255?style=for-the-badge)](https://shrikargs7-cloud.github.io/bhoomi-ai/)
-[![Demo Video](https://img.shields.io/badge/Demo_Video-Watch_5m_1080p-D97706?style=for-the-badge)](https://shrikargs7-cloud.github.io/bhoomi-ai/demo-video.html)
-[![GitHub Repo](https://img.shields.io/badge/Source-GitHub-123D32?style=for-the-badge)](https://github.com/shrikargs7-cloud/bhoomi-ai)
+Evidence-first land-record screening for Karnataka. Decision support only: no title certificate, official survey, government verification or loan approval.
 
-BhoomiAI is an evidence-first, goal-driven rural land intelligence prototype built for **Problem Statement 1.2**:
+**This is an implemented development increment, not a production-ready completion of the master brief.** The current validation is 40 passing dependency-free policy/model/dataset tests; the full backend integration suite, migrations and browser workflows could not run in this offline environment. Read [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [EVALUATION_REPORT.md](EVALUATION_REPORT.md) and [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) before using real records.
 
-> **Goal: Help farming families and rural lenders prepare a land parcel to sell, inherit, or borrow against.**
-> **Upload land documents → extract fields with bounding-box source evidence → reconstruct ownership lineage → run deterministic cross-document rules (`R1–R5`) → human reviewer approval gate → QR-sealed PDF Land Readiness Report.**
+## What changed
 
-*Decision support only — NOT legal certification of title, boundaries, mutations, valuation, or loan eligibility.*
+- Strict reference-backed mortgage release matching; lender names and lone unrelated releases cannot clear charges.
+- Stable issue identities, current-evidence fingerprints, stale-review invalidation and reviewer rejection protection.
+- Every application progress status keeps an unverified blocker open. Unrelated uploads and vanished findings never resolve a step automatically.
+- Four rule assessment states: passed, findings_detected, not_assessable and failed. Base rules fail independently; previously detected blockers survive incomplete re-analysis.
+- Polygon holes, MultiPolygons, strict coordinates/CRS, duplicate/version handling, metric screening and intersection GeoJSON. Invalid topology is rejected without silent repair.
+- Explicit reviewer assignments, public-fixture upload protection, no automatic frontend demo fallback, private comparable verification and retention failure accounting.
+- Reproducible BhoomiBench sample: 120 fictional cases, 720 SVG document cards, 120 GIS scenarios and 600 entity pairs.
+- Trained experimental Naive Bayes document classifier and logistic entity matcher, JSON checkpoints, held-out metrics and opt-in advisory inference.
+- Administrator Lab view and a browser-dependent Kannada/English voice accessibility page. These frontend additions have syntax checks only.
 
----
+Existing React, FastAPI, SQLAlchemy/Alembic and LangGraph architecture is retained. There are 15 document rule categories plus geometric R12G (16 checks).
 
-## Live Links & Presentation Materials
+## Setup
 
-- **Live Hosted Interactive Prototype:** https://shrikargs7-cloud.github.io/bhoomi-ai/
-- **Full Narrated Demo Video (Watch Online — 5m 09s, 1080p + Kannada Voice):** https://shrikargs7-cloud.github.io/bhoomi-ai/demo-video.html
-- **In-Repo Video File (Web MP4):** [webapp/public/BhoomiAI_Demo_Video.mp4](webapp/public/BhoomiAI_Demo_Video.mp4) ([Direct Stream](https://shrikargs7-cloud.github.io/bhoomi-ai/BhoomiAI_Demo_Video.mp4))
-- **Full-Bitrate 1080p Master (190 MB Release Asset):** https://github.com/shrikargs7-cloud/bhoomi-ai/releases/download/v1.0-demo/BhoomiAI_Demo_Video.mp4
-- **GitHub Repository:** https://github.com/shrikargs7-cloud/bhoomi-ai
-- **Pitch Deck (10 Core Slides + 8 Q&A Appendix):** [slides/BhoomiAI_Pitch_Deck.pptx](slides/BhoomiAI_Pitch_Deck.pptx)
+Use Python 3.12 and Node 22+. Network/package access is required for initial dependency installation.
 
-*(The GitHub Pages deployment serves pre-computed FastAPI / PyMuPDF / ReportLab demo snapshots for `BHOOMI-DEMO-001` and `BHOOMI-CLEAN-002`, enabling interactive PDF page previews, bbox inspection, NetworkX ownership graph navigation, Leaflet GeoJSON QA, comparable valuation controls, and extent conversion directly in the browser.)*
-
----
-
-## Demo Video Walkthrough
-
-[![Watch BhoomiAI 5-Min Demo Video](docs/demo_video_thumbnail.png)](https://shrikargs7-cloud.github.io/bhoomi-ai/demo-video.html)
-
-- **`0:00 – 1:13`** — Problem 1.2, rural credit friction, OCR/LLM failure modes, and the stateful human-gated remediation agent
-- **`1:13 – 1:50`** — Two-voice Kannada interaction (`kn-IN-GaganNeural` + `kn-IN-SapnaNeural`), JanAI Café path, and 2G SMS flow
-- **`1:50 – 3:45`** — Live 6-route web prototype walkthrough (`/` Readiness, `/documents`, `/title-report`, `/ownership`, `/gis`, `/valuation`)
-- **`3:45 – 5:09`** — Live-vs-simulated honesty audit, 90-day DPDP retention, `94.6%` synthetic benchmark (`50` parcels), `₹120/case` paralegal unit economics, and 90-day pilot ask
-
----
-
-## Architecture
-
-```
-React + TypeScript + Vite + Tailwind
-  ├── /              Readiness Dashboard (6 independent dimensions, pipeline trace, audit log)
-  ├── /documents     Document Intake, Library, Field Review Queue & Live Evaluation Benchmarks
-  ├── /title-report  8-Section Interactive Title Audit, Discrepancies (R1–R5) & Statutory Legal Q&A
-  ├── /ownership     NetworkX Ownership Pedigree Graph, Event Timeline & Entity Resolution
-  ├── /gis           Tippani Sketch Evidence & Supplied GeoJSON Polygon QA Validator
-  └── /valuation     Comparable Valuation Baseline (abstains <3 verified) & Extent Unit Converter
-          │
-          ▼ HTTP / JSON / Multipart / PNG / PDF (auto-fallback to static snapshot when headless)
-FastAPI + SQLAlchemy + SQLite/PostGIS + PyMuPDF + NetworkX + ReportLab + LangGraph
-```
-
-Legacy routes (`/oxland`, `/rundocs`, `/reveal-title`, `/treemonk`, `/cadaster`, `/simple-cma`) map cleanly into the unified 6 pages.
-
----
-
-## Live vs. Simulated Scope (Prototype Honesty)
-
-| Capability | Status | Scope & Notes |
-|---|---|---|
-| Auth & Case Isolation (`bcrypt` + `PyJWT`) | **Live in Prototype** | Strict `401`/`403` isolation on private cases |
-| PDF/Image Extraction & Bbox Evidence | **Live in Prototype** | PyMuPDF + Kannada numeral/transliteration parser + PNG previews |
-| Ownership Lineage DAG (`NetworkX` + Jaro-Winkler) | **Live in Prototype** | Chronological transfer graph + human entity confirmation |
-| Deterministic Legal Engine (`Rules Decide, LLMs Explain`) | **Live in Prototype** | Python rules (`R1–R5`), prompt-injection guard & cited statutory reference |
-| GeoJSON Polygon QA & Valuation Abstention | **Live in Prototype** | Closure/bounds/area checks + abstains when `< 3` verified comparables |
-| Human Approval Gate & ReportLab PDF Export | **Live in Prototype** | Preserves `original_text` separately from `reviewer_value` + signed PDF download |
-| State Land Portals (Bhoomi RTC / MR / EC / e-Courts) | **Simulated for Demo** | Uses synthetic local seed cases (`BHOOMI-DEMO-001`, `BHOOMI-CLEAN-002`) — no live gov API claims |
-| WhatsApp Kannada Voice + 2G IVR Gateway | **Design / Roadmap** | Documented in pitch deck for Phase 2 rural pilot |
-
----
-
-## Quick Start (Full-Stack Local Run)
-
-### Option 1: Docker Compose (Recommended)
 ```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+# Install system Tesseract with eng/kan language data and a Kannada font.
 cp .env.example .env
-docker compose up --build
-# Frontend: http://127.0.0.1:5173
-# Backend API docs: http://127.0.0.1:8000/docs
+# Fill random secrets; environment files are not automatically loaded by the Python process.
+set -a
+source .env
+set +a
+cd backend
+alembic upgrade head
+cd ..
+PYTHONPATH=backend python backend/scripts/create_demo_documents.py
+PYTHONPATH=backend uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### Option 2: Direct Dev Servers
+In another terminal:
+
 ```bash
-# 1. Start FastAPI backend (port 8000)
-PYTHONPATH=backend python3 -m uvicorn app.main:app --port 8000 --host 127.0.0.1 --reload
-
-# 2. Start React Vite frontend (port 5173)
-cd webapp && npm install && npm run dev
-
-# 3. Run backend tests & synthetic evaluation suite
-PYTHONPATH=backend pytest backend/tests/ -v
-PYTHONPATH=backend python3 backend/scripts/evaluate_extraction.py
-PYTHONPATH=backend python3 backend/scripts/evaluate_discrepancies.py
+cd webapp
+npm ci
+npm run dev
 ```
 
-See [docs/evaluation.md](docs/evaluation.md) for measured synthetic extraction precision, recall, and discrepancy evaluation details.
+Frontend: http://127.0.0.1:5173. API contract: http://127.0.0.1:8000/docs.
+
+For an existing database, **back it up and apply migration 0006 before startup**. Old approvals without an evidence fingerprint require a fresh review. Sign in to create private cases. An owner or admin must assign a reviewer before that reviewer can access a private case.
+
+Docker Compose requires `BHOOMI_DB_PASSWORD` and `BHOOMI_JWT_SECRET`; there is no shared secret fallback. See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md).
+
+## Reproduce the portable checks and ML experiment
+
+```bash
+PYTHONPATH=backend python3 -m unittest discover -s backend/tests_portable -v
+PYTHONPATH=backend python3 -m bhoomibench.generate --out datasets/smoke --cases 120 --gis 120 --pairs 600 --seed 42
+PYTHONPATH=backend python3 -m bhoomibench.validate datasets/smoke
+PYTHONPATH=backend python3 -m bhoomibench.train --dataset datasets/smoke --out models/experimental --epochs 300
+```
+
+With full dependencies installed, also run `PYTHONPATH=backend python -m pytest backend/tests -v` and `cd webapp && npm run build`. Passing portable tests does not establish that the full application works.
+
+## Deliverables
+
+The distribution contains source, dataset sample and generators, checkpoints, evaluation logs, architecture SVGs, the technical report and a feature coverage matrix. `deliverables/BhoomiAI-2.0-incremental.patch` applies to the exact supplied local source baseline documented in `BASELINE_MANIFEST.json`. The inherited `CHANGES.patch` is historical and must not be applied again.

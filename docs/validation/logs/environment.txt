@@ -1,0 +1,20 @@
+Python 3.13.18
+v22.23.5
+10.9.9
+tesseract 5.3.4
+alembic                    1.20.1
+fastapi                    0.165.0
+httpx                      0.28.1
+langgraph                  1.2.24
+numpy                      2.5.3
+pillow                     12.3.0
+pydantic                   2.13.5
+pypdf                      6.17.0
+pytesseract                0.3.13
+pytest                     9.1.1
+reportlab                  5.0.1
+scikit-learn               1.9.1
+shapely                    2.2.0
+SQLAlchemy                 2.1.9
+uvicorn                    0.54.0
+Linux 6.18.44-fc-v880 x86_64

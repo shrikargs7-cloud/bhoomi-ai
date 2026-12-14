@@ -56,7 +56,22 @@ interface LeafletParcelMapProps {
   showLabels: boolean;
   basemap: BasemapKey;
   onChangeBasemap: (basemap: BasemapKey) => void;
+  customMarker?: { lat: number; lng: number } | null;
+  measureMode?: boolean;
+  onMeasureDistance?: (meters: number | null) => void;
   onCursorMove?: (coords: { lat: number; lon: number }) => void;
+  heightClass?: string;
+}
+
+function haversineMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lng - a.lng);
+  const s1 = Math.sin(dLat / 2);
+  const s2 = Math.sin(dLon / 2);
+  const c = s1 * s1 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * s2 * s2;
+  return 2 * R * Math.atan2(Math.sqrt(c), Math.sqrt(1 - c));
 }
 
 /** Interactive Leaflet WGS84 map rendering ONLY supplied GeoJSON parcel features (SPEC §11). */
@@ -70,12 +85,19 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
   showLabels,
   basemap,
   onChangeBasemap,
+  customMarker,
+  measureMode = false,
+  onMeasureDistance,
   onCursorMove,
+  heightClass = 'h-[460px]',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const overlayGroupRef = useRef<L.LayerGroup | null>(null);
+  const customMarkerRef = useRef<L.LayerGroup | null>(null);
+  const measureGroupRef = useRef<L.LayerGroup | null>(null);
+  const measurePtsRef = useRef<Array<{ lat: number; lng: number }>>([]);
   const fittedKeyRef = useRef<string>('');
   const latestBoundsRef = useRef<L.LatLngBounds | null>(null);
 
@@ -83,6 +105,10 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
   onSelectRef.current = onSelectSurvey;
   const onCursorRef = useRef(onCursorMove);
   onCursorRef.current = onCursorMove;
+  const measureModeRef = useRef(measureMode);
+  measureModeRef.current = measureMode;
+  const onMeasureRef = useRef(onMeasureDistance);
+  onMeasureRef.current = onMeasureDistance;
 
   // Initialize Leaflet map instance with clean StrictMode teardown
   useEffect(() => {
@@ -95,6 +121,8 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
       zoom: 17,
     });
     const overlayGroup = L.layerGroup().addTo(map);
+    const customGroup = L.layerGroup().addTo(map);
+    const measureGroup = L.layerGroup().addTo(map);
 
     map.on('mousemove', (ev: L.LeafletMouseEvent) => {
       onCursorRef.current?.({
@@ -103,8 +131,42 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
       });
     });
 
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      if (!measureModeRef.current) return;
+      const pt = { lat: ev.latlng.lat, lng: ev.latlng.lng };
+      const pts = measurePtsRef.current;
+      if (pts.length >= 2) {
+        measurePtsRef.current = [pt];
+        measureGroup.clearLayers();
+        onMeasureRef.current?.(null);
+      } else {
+        measurePtsRef.current = [...pts, pt];
+      }
+      L.circleMarker([pt.lat, pt.lng], {
+        radius: 6,
+        color: '#123D32',
+        fillColor: '#facc15',
+        fillOpacity: 1,
+        weight: 2,
+      }).addTo(measureGroup);
+
+      if (measurePtsRef.current.length === 2) {
+        const [p1, p2] = measurePtsRef.current;
+        L.polyline(
+          [
+            [p1.lat, p1.lng],
+            [p2.lat, p2.lng],
+          ],
+          { color: '#facc15', weight: 3 }
+        ).addTo(measureGroup);
+        onMeasureRef.current?.(Math.round(haversineMeters(p1, p2)));
+      }
+    });
+
     mapRef.current = map;
     overlayGroupRef.current = overlayGroup;
+    customMarkerRef.current = customGroup;
+    measureGroupRef.current = measureGroup;
 
     const resizeTimer = window.setTimeout(() => {
       map.invalidateSize();
@@ -116,8 +178,37 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
       mapRef.current = null;
       tileLayerRef.current = null;
       overlayGroupRef.current = null;
+      customMarkerRef.current = null;
+      measureGroupRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!measureMode) {
+      measurePtsRef.current = [];
+      measureGroupRef.current?.clearLayers();
+    }
+  }, [measureMode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const grp = customMarkerRef.current;
+    if (!map || !grp) return;
+    grp.clearLayers();
+    if (customMarker) {
+      L.circleMarker([customMarker.lat, customMarker.lng], {
+        radius: 8,
+        color: '#ffffff',
+        fillColor: '#ef4444',
+        fillOpacity: 0.95,
+        weight: 2.5,
+      })
+        .bindPopup(`<strong>Pinned Coordinate</strong><br/>${customMarker.lat.toFixed(5)}, ${customMarker.lng.toFixed(5)}`)
+        .addTo(grp)
+        .openPopup();
+      map.setView([customMarker.lat, customMarker.lng], 17, { animate: true });
+    }
+  }, [customMarker]);
 
   // Switch tile basemap cleanly without recreating map
   useEffect(() => {
@@ -166,12 +257,12 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
       });
 
       if (showPolygons) {
-        const poly = L.polygon(rings.length === 1 ? rings[0] : (rings as any), {
+        const poly = L.geoJSON(ft, { style: {
           color: isSel ? '#FACC15' : isSubj ? '#D6A84B' : '#34d399',
           weight: isSel ? 3 : 2,
           fillColor: isSubj ? '#D6A84B' : '#239B65',
           fillOpacity: isSel ? 0.4 : isSubj ? 0.24 : 0.16,
-        });
+        } });
 
         const popupHtml = `
           <div style="font-size:11px;line-height:1.45;min-width:170px">
@@ -246,8 +337,13 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
     <div className="flex flex-col flex-1">
       {/* Leaflet Map Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[#123D32] px-3.5 py-2 text-xs text-white">
-        <span className="font-semibold">
-          Leaflet WGS84 Basemap {synthetic ? '(Synthetic Demo)' : '(User GeoJSON)'}
+        <span className="font-semibold flex items-center gap-2">
+          <span>Leaflet WGS84 Basemap {synthetic ? '(Synthetic Demo)' : '(User GeoJSON)'}</span>
+          {measureMode && (
+            <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-slate-900">
+              Click 2 points to measure
+            </span>
+          )}
         </span>
 
         <div className="flex items-center gap-2">
@@ -298,7 +394,7 @@ export const LeafletParcelMap: React.FC<LeafletParcelMapProps> = ({
       </div>
 
       {/* Explicit-Height Leaflet Viewport */}
-      <div ref={containerRef} className="h-[460px] w-full bg-[#0f241e]" />
+      <div ref={containerRef} className={`${heightClass} w-full bg-[#0f241e]`} />
     </div>
   );
 };

@@ -1,0 +1,7 @@
+{
+  "status": "CURRENT (round-2 file preserved as frontend-syntax.round2-historical.json)",
+  "node": "v22.23.5", "npm": "10.9.9", "typescript": "from webapp/package-lock.json via npm ci",
+  "typecheck": "npx tsc --noEmit: exit 0 (logs/frontend-typecheck.log)",
+  "production_build": "npm run build: exit 0 (logs/frontend-build.log)",
+  "browser_tested": false
+}

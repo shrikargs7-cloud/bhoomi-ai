@@ -19,8 +19,9 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
-from app.discrepancy.engine import run_discrepancy_engine
+from app.discrepancy.engine import run_discrepancy_engine_with_status
 from app.models.schemas import (
+    RuleExecution,
     DiscrepancyFinding,
     DocumentItem,
     OwnershipEvent,
@@ -41,6 +42,8 @@ class PipelineState(BaseModel):
     persons: List[PersonEntity] = []
     ownership_events: List[OwnershipEvent] = []
     discrepancies: List[DiscrepancyFinding] = []
+    # Per-rule execution report: whether each check actually ran.
+    rule_status: List[Dict[str, Any]] = []
     rejected_claims: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
     retry_counts: Dict[str, int] = {}
@@ -58,6 +61,7 @@ class WorkflowGraphState(TypedDict, total=False):
     persons: List[PersonEntity]
     ownership_events: List[OwnershipEvent]
     discrepancies: List[DiscrepancyFinding]
+    rule_status: List[Dict[str, Any]]
     rejected_claims: List[Dict[str, Any]]
     low_confidence_fields_count: int
     needs_reupload_count: int
@@ -439,25 +443,28 @@ def _node_discrepancy_engine(state: WorkflowGraphState) -> Dict[str, Any]:
     def _impl(s: WorkflowGraphState) -> Dict[str, Any]:
         t0 = time.perf_counter()
         docs = s.get("documents") or []
-        findings = run_discrepancy_engine(docs)
-        prev_reviews = s.get("previous_discrepancy_reviews") or {}
-        if prev_reviews:
-            for f in findings:
-                prev = prev_reviews.get(f.id) or prev_reviews.get(f.rule_id)
-                if prev:
-                    f.review_status = prev.get("review_status", "pending")
-                    f.reviewer_notes = prev.get("reviewer_notes")
-                    f.reviewed_by = prev.get("reviewed_by")
-                    f.reviewed_at = prev.get("reviewed_at")
+        findings, rule_status = run_discrepancy_engine_with_status(docs)
+        failed_rules = [r["rule_id"] for r in rule_status if r["status"] == "failed"]
+        summary = (
+            f"Evaluated deterministic rules R1–R15: {len(findings)} discrepancy finding(s) raised."
+        )
+        if failed_rules:
+            # Said plainly in the trace: a skipped check means the remaining
+            # findings are not a complete picture.
+            summary += (
+                f" ANALYSIS INCOMPLETE: {len(failed_rules)} rule(s) failed to run "
+                f"({', '.join(failed_rules)}); results do not cover those checks."
+            )
         return {
             "discrepancies": findings,
+            "rule_status": rule_status,
             "trace": _append_trace(
                 s,
                 "DISCREPANCY_ENGINE",
                 t0,
-                "escalated" if findings else "completed",
-                f"Evaluated deterministic rules R1–R5: {len(findings)} discrepancy finding(s) raised.",
-                "conflicting_evidence_flag" if findings else "clean_pass",
+                "failed" if failed_rules else ("escalated" if findings else "completed"),
+                summary,
+                "analysis_incomplete" if failed_rules else ("conflicting_evidence_flag" if findings else "clean_pass"),
             ),
         }
 
@@ -698,6 +705,7 @@ def execute_case_pipeline(
         persons=final_raw.get("persons", []),
         ownership_events=final_raw.get("ownership_events", []),
         discrepancies=final_raw.get("discrepancies", []),
+        rule_status=final_raw.get("rule_status", []),
         rejected_claims=final_raw.get("rejected_claims", []),
         errors=final_raw.get("errors", []),
         retry_counts=final_raw.get("retry_counts", {}),
@@ -707,7 +715,14 @@ def execute_case_pipeline(
     )
 
     pending = [f for f in state.discrepancies if f.review_status == "pending"]
-    if state.errors:
+    # Only a rule that could not complete counts as a failure. A rule with no
+    # inputs is reported as not assessed, which is ordinary.
+    failed_rules = [r for r in state.rule_status if r.get("status") == "failed"]
+    if failed_rules:
+        # Reported ahead of everything else: a clean-looking result from an
+        # incomplete analysis is the most misleading output this system can give.
+        run_status = "analysis_incomplete"
+    elif state.errors:
         run_status = "completed_with_errors"
     elif (
         pending
@@ -726,6 +741,10 @@ def execute_case_pipeline(
         started_at=started.strftime("%Y-%m-%d %H:%M:%S UTC"),
         completed_at=completed.strftime("%Y-%m-%d %H:%M:%S UTC"),
         trace=state.trace,
+        # Carried onto the summary so the case response can report whether
+        # every check ran. Without this the per-rule status died inside the
+        # graph state and a failed rule left analysis_complete reading True.
+        rule_status=[RuleExecution(**r) for r in state.rule_status],
     )
     readiness = compute_readiness_dimensions(
         documents=state.documents,
@@ -734,4 +753,25 @@ def execute_case_pipeline(
         has_geojson=has_geojson,
         verified_comparables_count=verified_comparables_count,
     )
+    readiness = apply_assessment_coverage(readiness, run_summary.rule_status)
     return state, readiness, run_summary
+
+
+def apply_assessment_coverage(dimensions, executions):
+    by_rule = {r.rule_id if hasattr(r, "rule_id") else r["rule_id"]:
+               r.status if hasattr(r, "status") else r["status"] for r in executions}
+    dependencies = {
+        "Document Completeness": ["R5"], "Ownership Consistency": ["R1", "R6", "R9", "R14", "R15"],
+        "Mutation Consistency": ["R3"], "Extent Consistency": ["R2", "R4", "R13"],
+        "Boundary Evidence": ["R12", "R12G"],
+    }
+    for dimension in dimensions:
+        required = dependencies.get(dimension.dimension_name, [])
+        unavailable = [r for r in required if by_rule.get(r) not in ("passed", "findings_detected")]
+        if unavailable and dimension.status in ("Pass", "Baseline Computed"):
+            dimension.status = "Insufficient Evidence"
+            dimension.review_status = "Not fully assessed"
+            dimension.summary = "Required checks unavailable or missing evidence: " + ", ".join(unavailable)
+        if required:
+            dimension.checks_run = sum(by_rule.get(r) in ("passed", "findings_detected") for r in required)
+    return dimensions

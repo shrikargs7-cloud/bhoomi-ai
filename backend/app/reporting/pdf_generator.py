@@ -107,12 +107,21 @@ def generate_land_readiness_pdf(
 
     # Case summary
     pending_cnt = sum(1 for d in case.discrepancies if d.review_status == "pending")
-    summary_text = (
-        "Clean — 0 Discrepancies Found"
-        if not case.discrepancies
-        else f"{len(case.discrepancies)} Discrepancy Finding(s) ({pending_cnt} pending review)"
-    )
-    summary_color = "#059669" if not case.discrepancies else "#B91C1C"
+    assess = case.assessment or {}
+    exec_ok = bool(case.analysis_complete)
+    cov_ok = bool(case.coverage_sufficient)
+    if case.discrepancies:
+        summary_text = f"{len(case.discrepancies)} finding(s) ({pending_cnt} pending review)"
+        if not exec_ok:
+            summary_text += " — ANALYSIS DID NOT COMPLETE; known blockers remain in force"
+    elif not exec_ok:
+        summary_text = "INCOMPLETE — analysis did not complete; no clean result can be stated"
+    elif not cov_ok:
+        summary_text = (f"No findings in the {len(assess.get('assessed_rule_ids', []))} of "
+                        f"{len(assess.get('required_rule_ids', []))} required checks that could be assessed — PARTIAL COVERAGE")
+    else:
+        summary_text = "No findings in the required checks (not a certification of title)"
+    summary_color = "#059669" if not case.discrepancies and exec_ok and cov_ok else "#B91C1C"
     gen_date = datetime.now(timezone.utc).strftime("%d %b %Y %H:%M UTC")
 
     summary_data = [
@@ -132,6 +141,28 @@ def generate_land_readiness_pdf(
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
     story.extend([st, Spacer(1, 10)])
+
+    from xml.sax.saxutils import escape
+    story.append(Paragraph("ASSESSMENT COVERAGE", h1_style))
+    if assess:
+        for label, value in (
+            ("Workflow execution", assess.get("execution", "unknown").replace("_", " ")),
+            ("Evidence coverage", f"{assess.get('coverage', 'unknown')} "
+                                  f"({len(assess.get('assessed_rule_ids', []))}/{len(assess.get('required_rule_ids', []))} required checks assessed)"),
+            ("Findings unresolved", str(assess.get("unresolved_findings", len(case.discrepancies)))),
+            ("Professional verification", assess.get("verification", "pending").replace("_", " ")),
+        ):
+            story.append(Paragraph(f"<b>{label}:</b> {escape(str(value))}", body_style))
+        if assess.get("not_assessed_rule_ids"):
+            story.append(Paragraph("Not assessed (no evidence to read): " + escape(", ".join(assess["not_assessed_rule_ids"])), body_style))
+        story.append(Spacer(1, 4))
+    if case.latest_workflow_run:
+        for rule in case.latest_workflow_run.rule_status:
+            text = f"{rule.rule_id}: {rule.status} — {rule.note or rule.error or ''}"
+            story.append(Paragraph(escape(text), body_style))
+    else:
+        story.append(Paragraph("No recorded analysis. No checks can be treated as passed.", body_style))
+    story.append(Spacer(1, 10))
 
     # 1. Six Readiness Dimensions (no averaged score per SPEC Section 9)
     story.append(Paragraph("1. LAND READINESS DIMENSIONS (NO AVERAGED SCORE — SPEC SECTION 9)", h1_style))
@@ -224,7 +255,7 @@ def generate_land_readiness_pdf(
     story.append(Paragraph("4. DETERMINISTIC DISCREPANCY REGISTER &amp; HUMAN REVIEW STATUS", h1_style))
     if case.discrepancies:
         disc_rows = [[
-            Paragraph("<b>Rule &amp; Severity</b>", body_bold),
+            Paragraph("<b>Rule, Severity &amp; Confidence</b>", body_bold),
             Paragraph("<b>Finding (Requires Verification)</b>", body_bold),
             Paragraph("<b>Evidence Citations</b>", body_bold),
             Paragraph("<b>Review Status</b>", body_bold),
@@ -232,9 +263,26 @@ def generate_land_readiness_pdf(
         for disc in case.discrepancies:
             ev_text = "<br/>".join([f"• <b>{r.document_name}</b> (p.{r.page}): {r.original_text[:55]}" for r in disc.evidence_refs])
             rev_txt = f"<b>{disc.review_status.upper()}</b>" + (f"<br/>{disc.reviewer_notes}" if disc.reviewer_notes else "")
+            # The report must not read as an accusation: every finding carries
+            # the legitimate causes a reviewer should rule out first.
+            alts = getattr(disc, "alternative_explanations", None) or []
+            alt_text = (
+                "<br/><br/><b>Rule out first:</b><br/>"
+                + "<br/>".join(f"• {a}" for a in alts)
+                if alts
+                else ""
+            )
+            conf = getattr(disc, "confidence", None)
+            conf_text = f"<br/>Confidence: {round(conf * 100)}%" if isinstance(conf, (int, float)) else ""
             disc_rows.append([
-                Paragraph(f"<b>{disc.rule_id}: {disc.rule_name}</b><br/>[{disc.severity}]", body_style),
-                Paragraph(f"{disc.explanation}<br/><i>Next: {disc.suggested_next_step}</i>", body_style),
+                Paragraph(
+                    f"<b>{disc.rule_id}: {disc.rule_name}</b><br/>[{disc.severity}]{conf_text}",
+                    body_style,
+                ),
+                Paragraph(
+                    f"{disc.explanation}<br/><i>Next: {disc.suggested_next_step}</i>{alt_text}",
+                    body_style,
+                ),
                 Paragraph(ev_text, body_style),
                 Paragraph(rev_txt, body_style),
             ])
@@ -249,7 +297,7 @@ def generate_land_readiness_pdf(
         ]))
         story.append(dit)
     else:
-        story.append(Paragraph("No cross-document discrepancies detected across rules R1–R5 for the submitted records.", body_style))
+        story.append(Paragraph("No findings in the assessable checks. See assessment coverage for missing or failed checks; this is not a title certificate.", body_style))
     story.append(Spacer(1, 10))
 
     # 5. Valuation Baseline / Abstention

@@ -6,9 +6,14 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.auth import get_authorized_case, get_optional_user, new_uuid
+from app.core.auth import (
+    get_authorized_case,
+    get_optional_user,
+    new_uuid,
+    require_reviewer,
+)
 from app.db.database import get_db
-from app.db.models import DiscrepancyORM, PersonORM, ReviewDecisionORM
+from app.db.models import DiscrepancyORM, PersonORM, ReviewDecisionORM, ProcessingJobORM
 from app.db.repository import add_audit_log, build_land_case_response, rerun_and_persist_pipeline
 from app.models.schemas import (
     DiscrepancyReviewRequest,
@@ -40,7 +45,7 @@ def resolve_person_entity(
     case_id: str,
     person_id: str,
     payload: PersonResolutionRequest,
-    actor: dict = Depends(get_optional_user),
+    actor: dict = Depends(require_reviewer),
     db: Session = Depends(get_db),
 ):
     c_orm = get_authorized_case(case_id, db, actor, require_write=True)
@@ -86,7 +91,7 @@ def resolve_person_entity(
 def review_discrepancy(
     disc_id: str,
     payload: DiscrepancyReviewRequest,
-    actor: dict = Depends(get_optional_user),
+    actor: dict = Depends(require_reviewer),
     db: Session = Depends(get_db),
 ):
     d_orm = db.query(DiscrepancyORM).filter(DiscrepancyORM.id == disc_id).first()
@@ -94,6 +99,13 @@ def review_discrepancy(
         raise HTTPException(status_code=404, detail="Discrepancy finding not found")
     c_orm = get_authorized_case(d_orm.land_case.case_code, db, actor, require_write=True)
 
+    if db.query(ProcessingJobORM).filter(ProcessingJobORM.case_id == c_orm.id, ProcessingJobORM.status.in_(["queued", "running"])).first():
+        raise HTTPException(status_code=409, detail="Evidence is still processing; review after analysis finishes.")
+    if payload.evidence_fingerprint != d_orm.evidence_fingerprint:
+        raise HTTPException(status_code=409, detail="Evidence changed. Reload this finding before reviewing.")
+    if not (payload.reviewer_notes or "").strip():
+        raise HTTPException(status_code=400, detail="A review rationale is required")
+    c_orm.last_activity_at = datetime.now(timezone.utc)
     prev = d_orm.review_status
     d_orm.review_status = payload.decision
     d_orm.reviewer_notes = payload.reviewer_notes or f"Decision: {payload.decision}"
@@ -105,7 +117,7 @@ def review_discrepancy(
             id=new_uuid("rev"),
             case_id=c_orm.id,
             target_type="discrepancy",
-            target_id=f"{d_orm.rule_id}: {d_orm.rule_name}",
+            target_id=f"{d_orm.issue_key}@{d_orm.evidence_fingerprint}",
             decision=payload.decision,
             previous_value=prev,
             new_value=payload.decision,

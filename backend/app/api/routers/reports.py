@@ -13,7 +13,7 @@ from app.core.auth import (
     verify_download_token,
 )
 from app.db.database import get_db
-from app.db.models import LandCaseORM
+from app.db.models import LandCaseORM, UserORM
 from app.db.repository import (
     REPORTS_DIR,
     add_audit_log,
@@ -29,8 +29,10 @@ router = APIRouter()
 
 def _stream_case_pdf(c_orm: LandCaseORM, actor_name: str, actor_role: str, db: Session) -> FileResponse:
     case = build_land_case_response(db, c_orm)
-    verification = verify_case_claims(case.documents, case.discrepancies, case.ownership_events)
-    case.discrepancies = verification.verified_discrepancies
+    geometry_findings = [f for f in case.discrepancies if f.rule_id == "R12G"]
+    historical_findings = [f for f in case.discrepancies if f.rule_id != "R12G" and "Previously detected; current reassessment is incomplete" in f.explanation]
+    verification = verify_case_claims(case.documents, [f for f in case.discrepancies if f.rule_id != "R12G" and f not in historical_findings], case.ownership_events)
+    case.discrepancies = list(verification.verified_discrepancies) + geometry_findings + historical_findings
     case.ownership_events = verification.verified_events
     val = compute_valuation_baseline(case.case_id, case.documents, orm_to_comparables(c_orm))
 
@@ -90,8 +92,12 @@ def download_signed_readiness_pdf(
     if not c_orm:
         raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
 
-    if not c_orm.is_public_demo and c_orm.owner_user_id and c_orm.owner_user_id != payload.get("sub"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Signed token subject does not own case")
+    user = db.query(UserORM).filter(UserORM.id == payload.get("sub")).first()
+    actor = {"id": user.id if user else "guest", "name": user.name if user else "Guest",
+             "role": user.role if user else "guest", "is_authenticated": bool(user)}
+    get_authorized_case(c_orm.case_code, db, actor)
+    if c_orm.purged_at:
+        raise HTTPException(status_code=410, detail="Case evidence was purged")
 
     return _stream_case_pdf(
         c_orm,
