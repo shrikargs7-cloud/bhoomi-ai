@@ -45,6 +45,112 @@ const SUGGESTED_CHIPS: Record<'kn' | 'hi' | 'en', string[]> = {
   ],
 };
 
+const BLACKLISTED_VOICES = [
+  'bad news',
+  'bells',
+  'boing',
+  'bubbles',
+  'cellos',
+  'good news',
+  'jester',
+  'organ',
+  'superstar',
+  'trinoids',
+  'whisper',
+  'wobble',
+  'zarvox',
+  'grandma',
+  'grandpa',
+  'flo',
+  'eddy',
+  'reed',
+  'sandy',
+  'shelley',
+  'albert',
+  'fred',
+  'ralph',
+  'rishi',
+  'lekha',
+];
+
+const PREFERRED_VOICE_PATTERNS = [
+  'google us english',
+  'google uk english female',
+  'microsoft aria',
+  'microsoft jenny',
+  'microsoft neerja',
+  'natural',
+  'neural',
+  'enhanced',
+  'premium',
+  'ava',
+  'zoe',
+  'samantha',
+  'karen',
+  'moira',
+  'siri',
+  'google',
+];
+
+function isBlacklistedVoice(voice: SpeechSynthesisVoice): boolean {
+  const lower = voice.name.toLowerCase();
+  return BLACKLISTED_VOICES.some((bad) => lower.includes(bad));
+}
+
+function scoreAssistantVoice(voice: SpeechSynthesisVoice, targetLang: 'kn' | 'hi' | 'en'): number {
+  if (isBlacklistedVoice(voice)) return -1000;
+  const name = voice.name.toLowerCase();
+  const lang = voice.lang.toLowerCase();
+
+  let score = 0;
+  if (lang.startsWith(`${targetLang}-in`)) score += 120;
+  else if (lang.startsWith(targetLang)) score += 95;
+  else if (targetLang !== 'en' && lang.startsWith('en')) score += 20;
+  else if (lang.startsWith('en-us') || lang.startsWith('en-gb')) score += 60;
+
+  PREFERRED_VOICE_PATTERNS.forEach((pat, idx) => {
+    if (name.includes(pat)) {
+      score += 80 - idx * 3;
+    }
+  });
+
+  if (!voice.localService) score += 25; // Cloud neural voices sound crisper and less flat
+  return score;
+}
+
+function pickBestAssistantVoice(
+  voices: SpeechSynthesisVoice[],
+  targetLang: 'kn' | 'hi' | 'en'
+): SpeechSynthesisVoice | undefined {
+  if (!voices.length) return undefined;
+  const candidates = [...voices].sort(
+    (a, b) => scoreAssistantVoice(b, targetLang) - scoreAssistantVoice(a, targetLang)
+  );
+  return candidates[0];
+}
+
+function formatForSpeech(raw: string, langCode: 'kn' | 'hi' | 'en'): string {
+  if (langCode !== 'en') {
+    return raw
+      .replace(/₹\s*(\d+(?:\.\d+)?)/g, '$1 rupees')
+      .replace(/[·—]/g, ', ')
+      .replace(/[()]/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  return raw
+    .replace(/₹\s*(\d+(?:\.\d+)?)\s*L\s*\/\s*acre/gi, '$1 lakh rupees per acre')
+    .replace(/₹\s*(\d+(?:\.\d+)?)\s*L\b/gi, '$1 lakh rupees')
+    .replace(/₹\s*(\d+(?:\.\d+)?)\s*Cr\b/gi, '$1 crore rupees')
+    .replace(/₹\s*([\d,]+)/g, '$1 rupees')
+    .replace(/\bR1\s*[–-]\s*R16\b/g, 'rules R1 to R16')
+    .replace(/\bSy\.?\s*/gi, 'Survey ')
+    .replace(/[·—]/g, ', ')
+    .replace(/[()]/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
   const { activeCase, lang: appLang } = useBhoomi();
@@ -53,10 +159,36 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const [micNote, setMicNote] = useState<string | null>(null);
+  const [speechRate, setSpeechRate] = useState<number>(1.16);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>('');
   const recognitionRef = useRef<any>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const analytics = useMemo(() => deriveLiveAnalytics(activeCase), [activeCase]);
+
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const syncVoices = () => {
+      const list = window.speechSynthesis.getVoices().filter((v) => !isBlacklistedVoice(v));
+      setAvailableVoices(list);
+    };
+    syncVoices();
+    window.speechSynthesis.onvoiceschanged = syncVoices;
+    return () => {
+      if (window.speechSynthesis.onvoiceschanged === syncVoices) {
+        window.speechSynthesis.onvoiceschanged = null;
+      }
+    };
+  }, []);
+
+  const bestVoice = useMemo(() => {
+    if (selectedVoiceURI) {
+      const custom = availableVoices.find((v) => v.voiceURI === selectedVoiceURI);
+      if (custom) return custom;
+    }
+    return pickBestAssistantVoice(availableVoices, currentLang);
+  }, [availableVoices, currentLang, selectedVoiceURI]);
 
   const greetingText = useMemo(() => {
     if (currentLang === 'kn') {
@@ -65,7 +197,7 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
     if (currentLang === 'hi') {
       return `नमस्ते! सर्वे ${analytics.surveyNumber} (${analytics.village}, ${analytics.extentDisplay}) का लाइव डेटा तैयार है। माइक दबाकर बोलें या टाइप करें।`;
     }
-    return `Live Voice Agent ready for Survey ${analytics.surveyNumber} (${analytics.village}, ${analytics.extentDisplay}). Speak with your mic or type any question about valuation, Column 11 liens, or banker risk.`;
+    return `Ready for Survey ${analytics.surveyNumber} in ${analytics.village}. Ask me about market valuation, Column 11 loans, or bank credit risk.`;
   }, [currentLang, analytics.surveyNumber, analytics.village, analytics.extentDisplay]);
 
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
@@ -96,20 +228,24 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
 
   if (!isOpen) return null;
 
-  const speakText = (text: string, langCode: 'kn' | 'hi' | 'en') => {
+  const speakText = (text: string, langCode: 'kn' | 'hi' | 'en', rateOverride?: number) => {
     setLastSpokenText(text);
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    const targetPrefix = langCode === 'kn' ? 'kn' : langCode === 'hi' ? 'hi' : 'en';
-    const voices = window.speechSynthesis.getVoices();
-    const matched =
-      voices.find((v) => v.lang.toLowerCase().startsWith(`${targetPrefix}-in`)) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(targetPrefix)) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith('en'));
-    if (matched) utterance.voice = matched;
-    utterance.lang = langCode === 'kn' ? 'kn-IN' : langCode === 'hi' ? 'hi-IN' : 'en-IN';
-    utterance.rate = 0.96;
+    const cleaned = formatForSpeech(text, langCode);
+    const utterance = new SpeechSynthesisUtterance(cleaned);
+    const chosenVoice =
+      (selectedVoiceURI && availableVoices.find((v) => v.voiceURI === selectedVoiceURI)) ||
+      pickBestAssistantVoice(availableVoices.length ? availableVoices : window.speechSynthesis.getVoices(), langCode);
+
+    if (chosenVoice) {
+      utterance.voice = chosenVoice;
+      utterance.lang = chosenVoice.lang;
+    } else {
+      utterance.lang = langCode === 'kn' ? 'kn-IN' : langCode === 'hi' ? 'hi-IN' : 'en-US';
+    }
+    utterance.rate = rateOverride ?? speechRate;
+    utterance.pitch = 1.04;
     utterance.onstart = () => setIsPlayingAudio(true);
     utterance.onend = () => setIsPlayingAudio(false);
     utterance.onerror = () => setIsPlayingAudio(false);
@@ -182,6 +318,10 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
     }
   };
 
+  const sortedVoicesForPicker = [...availableVoices]
+    .sort((a, b) => scoreAssistantVoice(b, currentLang) - scoreAssistantVoice(a, currentLang))
+    .slice(0, 18);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
@@ -199,14 +339,14 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base">BhoomiAI Live Voice Agent</h3>
+                <h3 className="font-bold text-base">BhoomiAI Crisp Voice Assistant</h3>
                 <span className="rounded-full bg-emerald-400/20 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
-                  100% Free · On-Device
+                  Fast Assistant Mode
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100/80 flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3 text-emerald-300" />
-                <span>Synced to Survey {analytics.surveyNumber} · Zero external paid API required</span>
+                <span>Synced to Survey {analytics.surveyNumber} · Instant on-device voice</span>
               </p>
             </div>
           </div>
@@ -217,7 +357,10 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
                 <button
                   key={code}
                   type="button"
-                  onClick={() => setCurrentLang(code)}
+                  onClick={() => {
+                    setCurrentLang(code);
+                    setSelectedVoiceURI('');
+                  }}
                   className={`px-2.5 py-1 text-xs font-bold rounded-lg transition cursor-pointer ${
                     currentLang === code ? 'bg-emerald-500 text-white' : 'text-white/70 hover:text-white'
                   }`}
@@ -357,13 +500,13 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
           </button>
         </form>
 
-        {/* Bottom Audio Control Deck */}
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between">
+        {/* Bottom Audio Control Deck with Alexa Speed Presets & Voice Picker */}
+        <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={toggleSpeech}
-              className={`h-9 w-9 rounded-full flex items-center justify-center shadow transition cursor-pointer ${
+              className={`h-9 w-9 rounded-full flex items-center justify-center shadow transition cursor-pointer shrink-0 ${
                 isPlayingAudio ? 'bg-amber-500 text-white animate-pulse' : 'bg-emerald-600 hover:bg-emerald-500 text-white'
               }`}
               aria-label={isPlayingAudio ? 'Pause speech' : 'Replay speech'}
@@ -375,25 +518,63 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
                 {isPlayingAudio ? (
                   <>
                     <Volume2 className="h-3.5 w-3.5 text-emerald-400 animate-pulse" />
-                    <span>Speaking Response ({currentLang.toUpperCase()})...</span>
+                    <span>Speaking ({speechRate}x)...</span>
                   </>
                 ) : (
-                  <span>Web Speech API · Free Neural TTS Fallback Ready</span>
+                  <span>Voice: {bestVoice?.name || 'System Assistant'}</span>
                 )}
               </p>
-              <p className="text-[10px] text-slate-400">
-                Supports Kannada (kn-IN), Hindi (hi-IN), English (en-IN) with zero API cost
-              </p>
+              <div className="flex items-center gap-1.5 mt-1">
+                {[
+                  { label: '1.0x', rate: 1.0 },
+                  { label: '1.16x Alexa', rate: 1.16 },
+                  { label: '1.3x Fast', rate: 1.3 },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => {
+                      setSpeechRate(opt.rate);
+                      if (lastSpokenText) speakText(lastSpokenText, currentLang, opt.rate);
+                    }}
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                      speechRate === opt.rate
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-1.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs transition cursor-pointer"
-          >
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            {sortedVoicesForPicker.length > 0 && (
+              <select
+                value={selectedVoiceURI || bestVoice?.voiceURI || ''}
+                onChange={(e) => {
+                  setSelectedVoiceURI(e.target.value);
+                }}
+                aria-label="Select voice"
+                className="max-w-[160px] rounded-lg bg-slate-800 border border-slate-700 px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none"
+              >
+                {sortedVoicesForPicker.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3.5 py-1.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs transition cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
         </div>
       </div>
     </div>
