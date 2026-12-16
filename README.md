@@ -18,6 +18,7 @@
 | Resource | Link |
 |---|---|
 | **Live Hosted Web Prototype** | https://shrikargs7-cloud.github.io/bhoomi-ai/ |
+| **Problem-to-Scalability Pitch Video (1080p MP4)** | [`deliverables/BhoomiAI_Narrative_Scalability_Pitch.mp4`](deliverables/BhoomiAI_Narrative_Scalability_Pitch.mp4) |
 | **Full 1080p Narrated Demo Video (`v1.0-demo` MP4)** | https://github.com/shrikargs7-cloud/bhoomi-ai/releases/download/v1.0-demo/BhoomiAI_Demo_Video.mp4 |
 | **GitHub Release (`v1.0-demo`)** | https://github.com/shrikargs7-cloud/bhoomi-ai/releases/tag/v1.0-demo |
 | **Pitch Deck Slides (10 High-Res PNGs)** | [`slides/`](slides/) ([Cover](slides/BhoomiAI_Slide_01_Cover.png) · [Agent](slides/BhoomiAI_Slide_04_The_Agent.png) · [Business Model](slides/BhoomiAI_Slide_08_Business_Model.png)) |
