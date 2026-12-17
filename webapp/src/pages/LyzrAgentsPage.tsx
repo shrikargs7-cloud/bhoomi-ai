@@ -3,13 +3,10 @@ import {
   Sparkles,
   Bot,
   Send,
-  Settings2,
-  CheckCircle2,
   Clock,
   FileText,
   Volume2,
   ShieldCheck,
-  KeyRound,
   Cpu,
   Users,
   Landmark,
@@ -151,22 +148,6 @@ export const LyzrAgentsPage: React.FC = () => {
   const [blueprints, setBlueprints] = useState<AgentBlueprint[]>(DEFAULT_BLUEPRINTS);
   const [serverMode, setServerMode] = useState<'lyzr_live' | 'local_preview'>('local_preview');
 
-  // Session-only browser credentials (stored only in sessionStorage, never localStorage/git)
-  const [showConfig, setShowConfig] = useState<boolean>(false);
-  const [apiKey, setApiKey] = useState<string>(() => sessionStorage.getItem('lyzr_api_key') || '');
-  const [managerId, setManagerId] = useState<string>(
-    () => sessionStorage.getItem('lyzr_manager_id') || ''
-  );
-  const [kisanId, setKisanId] = useState<string>(() => sessionStorage.getItem('lyzr_kisan_id') || '');
-  const [legalId, setLegalId] = useState<string>(() => sessionStorage.getItem('lyzr_legal_id') || '');
-  const [remedyId, setRemedyId] = useState<string>(
-    () => sessionStorage.getItem('lyzr_remedy_id') || ''
-  );
-  const [providerId, setProviderId] = useState<string>('OpenAI');
-  const [modelName, setModelName] = useState<string>('gpt-4o-mini');
-  const [credId, setCredId] = useState<string>('lyzr_openai');
-  const [provisioning, setProvisioning] = useState<boolean>(false);
-
   // Orchestration query state
   const [persona, setPersona] = useState<'farmer' | 'banker' | 'auditor'>('farmer');
   const [language, setLanguage] = useState<'en' | 'kn' | 'hi'>('en');
@@ -196,73 +177,7 @@ export const LyzrAgentsPage: React.FC = () => {
     loadStatus();
   }, [loadStatus]);
 
-  const effectiveLive =
-    serverMode === 'lyzr_live' || Boolean(apiKey.trim() && (managerId.trim() || kisanId.trim() || legalId.trim() || remedyId.trim()));
-
-  const saveSessionCredentials = () => {
-    sessionStorage.setItem('lyzr_api_key', apiKey.trim());
-    sessionStorage.setItem('lyzr_manager_id', managerId.trim());
-    sessionStorage.setItem('lyzr_kisan_id', kisanId.trim());
-    sessionStorage.setItem('lyzr_legal_id', legalId.trim());
-    sessionStorage.setItem('lyzr_remedy_id', remedyId.trim());
-    showToast('Lyzr Studio session credentials saved in browser sessionStorage.', 'ok');
-    setShowConfig(false);
-  };
-
-  const clearSessionCredentials = () => {
-    sessionStorage.removeItem('lyzr_api_key');
-    sessionStorage.removeItem('lyzr_manager_id');
-    sessionStorage.removeItem('lyzr_kisan_id');
-    sessionStorage.removeItem('lyzr_legal_id');
-    sessionStorage.removeItem('lyzr_remedy_id');
-    setApiKey('');
-    setManagerId('');
-    setKisanId('');
-    setLegalId('');
-    setRemedyId('');
-    showToast('Cleared browser Lyzr session credentials.', 'ok');
-  };
-
-  const handleProvisionAgents = async () => {
-    if (!apiKey.trim()) {
-      showToast('Paste your LYZR_API_KEY first to auto-provision the 4 agents.', 'warn');
-      return;
-    }
-    setProvisioning(true);
-    try {
-      const res = await apiFetch('/lyzr/provision', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          api_key: apiKey.trim(),
-          provider_id: providerId,
-          model: modelName,
-          llm_credential_id: credId,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.detail || 'Lyzr provisioning failed.', 'err');
-        return;
-      }
-      const mgr = data.manager_agent_id || '';
-      const w = data.worker_agent_ids || {};
-      setManagerId(mgr);
-      setKisanId(w.kisan || '');
-      setLegalId(w.legal || '');
-      setRemedyId(w.remedy || '');
-      sessionStorage.setItem('lyzr_api_key', apiKey.trim());
-      sessionStorage.setItem('lyzr_manager_id', mgr);
-      sessionStorage.setItem('lyzr_kisan_id', w.kisan || '');
-      sessionStorage.setItem('lyzr_legal_id', w.legal || '');
-      sessionStorage.setItem('lyzr_remedy_id', w.remedy || '');
-      showToast('Provisioned all 4 BhoomiAI agents inside Lyzr Agent Studio!', 'ok');
-    } catch {
-      showToast('Failed to contact Lyzr provisioning endpoint.', 'err');
-    } finally {
-      setProvisioning(false);
-    }
-  };
+  const effectiveLive = serverMode === 'lyzr_live';
 
   const runOrchestration = async (
     qText?: string,
@@ -284,11 +199,6 @@ export const LyzrAgentsPage: React.FC = () => {
     setRunning(true);
 
     try {
-      const workerOverrides: Record<string, string> = {};
-      if (kisanId.trim()) workerOverrides.kisan = kisanId.trim();
-      if (legalId.trim()) workerOverrides.legal = legalId.trim();
-      if (remedyId.trim()) workerOverrides.remedy = remedyId.trim();
-
       const res = await apiFetch('/lyzr/orchestrate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -297,9 +207,6 @@ export const LyzrAgentsPage: React.FC = () => {
           query: finalQuery,
           persona: p,
           language: l,
-          api_key_override: apiKey.trim() || undefined,
-          manager_agent_id_override: managerId.trim() || undefined,
-          worker_agent_ids_override: Object.keys(workerOverrides).length ? workerOverrides : undefined,
         }),
       });
       const data = await res.json();
@@ -369,7 +276,7 @@ export const LyzrAgentsPage: React.FC = () => {
                 />
                 {effectiveLive
                   ? 'Connected: Lyzr Live Multi-Agent Inference'
-                  : 'Case-Grounded Preview (Connect $100 Lyzr Credits for Live LLM)'}
+                  : 'Case-Grounded Multi-Agent Mode'}
               </span>
               <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                 Case: {activeCase?.case_id || 'BHOOMI-DEMO-001'} • Sy {activeCase?.survey_number || '84/1'}
@@ -399,144 +306,8 @@ export const LyzrAgentsPage: React.FC = () => {
                 ))}
               </select>
             )}
-
-            <button
-              type="button"
-              onClick={() => setShowConfig((s) => !s)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white cursor-pointer transition shadow-xs"
-            >
-              <Settings2 className="h-3.5 w-3.5 text-amber-400" />
-              <span>{showConfig ? 'Hide Lyzr Setup' : 'Connect $100 Lyzr Credits'}</span>
-            </button>
           </div>
         </div>
-
-        {/* Collapsible Lyzr Studio API Key + Auto-Provision Panel */}
-        {showConfig && (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-emerald-700" />
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Lyzr Agent Studio Credentials &amp; 1-Click Agent Provisioner
-                </h2>
-              </div>
-              <span className="text-[11px] font-medium text-slate-600">
-                Browser keys stay strictly in <code className="bg-white px-1.5 py-0.5 rounded">sessionStorage</code> (wiped when tab closes).
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-              <div className="md:col-span-2">
-                <label className="block font-bold text-slate-700 mb-1">LYZR_API_KEY</label>
-                <input
-                  type="password"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  placeholder="sk-default-... (from studio.lyzr.ai)"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Provider / Model</label>
-                <div className="flex gap-1.5">
-                  <input
-                    value={providerId}
-                    onChange={(e) => setProviderId(e.target.value)}
-                    className="w-24 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                  />
-                  <input
-                    value={modelName}
-                    onChange={(e) => setModelName(e.target.value)}
-                    className="flex-1 rounded-xl border border-slate-300 bg-white px-2.5 py-2 font-mono text-xs"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Credential ID</label>
-                <input
-                  value={credId}
-                  onChange={(e) => setCredId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Manager Agent ID</label>
-                <input
-                  value={managerId}
-                  onChange={(e) => setManagerId(e.target.value)}
-                  placeholder="Auto-filled on provision"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Kisan Worker ID</label>
-                <input
-                  value={kisanId}
-                  onChange={(e) => setKisanId(e.target.value)}
-                  placeholder="Optional specialist ID"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Legal Worker ID</label>
-                <input
-                  value={legalId}
-                  onChange={(e) => setLegalId(e.target.value)}
-                  placeholder="Optional specialist ID"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Banker/Remedy Worker ID</label>
-                <input
-                  value={remedyId}
-                  onChange={(e) => setRemedyId(e.target.value)}
-                  placeholder="Optional specialist ID"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 font-mono text-[11px]"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <p className="text-[11px] text-slate-600">
-                Or run offline CLI setup:{' '}
-                <code className="rounded bg-white px-2 py-0.5 border border-slate-200 font-mono">
-                  LYZR_API_KEY=... PYTHONPATH=backend python3 backend/scripts/setup_lyzr_agents.py
-                </code>
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={clearSessionCredentials}
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={handleProvisionAgents}
-                  disabled={provisioning}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 cursor-pointer disabled:opacity-50"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>{provisioning ? 'Creating in Lyzr...' : 'Auto-Provision 4 Agents in Lyzr'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={saveSessionCredentials}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-2 text-xs font-bold text-white cursor-pointer"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Save Session Keys</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 2. LIVE 4-AGENT TOPOLOGY GRID */}
@@ -546,14 +317,7 @@ export const LyzrAgentsPage: React.FC = () => {
           const isRouted =
             lastResult?.routed_workers.includes(ag.key) || (isManager && Boolean(lastResult));
           const stepTrace = lastResult?.trace.find((tr) => tr.agent === ag.key);
-          const effectiveId =
-            ag.key === 'manager'
-              ? managerId || ag.configured_agent_id
-              : ag.key === 'kisan'
-              ? kisanId || ag.configured_agent_id
-              : ag.key === 'legal'
-              ? legalId || ag.configured_agent_id
-              : remedyId || ag.configured_agent_id;
+          const effectiveId = ag.configured_agent_id;
 
           return (
             <div

@@ -314,7 +314,7 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
       agents: LYZR_AGENTS_META,
       credit_tips: [
         'Default model gpt-4o-mini / gemini-2.0-flash keeps average queries under $0.004 per run.',
-        'Session keys entered in the browser stay in sessionStorage only and never touch git.',
+        'Configure LYZR_API_KEY and Agent IDs securely via backend .env for live server-side inference.',
         'Deterministic rules (R1-R16) run locally first — Lyzr only explains verified evidence.',
       ],
     });
