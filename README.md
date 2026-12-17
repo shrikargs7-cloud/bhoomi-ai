@@ -42,6 +42,7 @@ Upload Land Documents (PDF / Image + SHA-256 & MIME checks)
 ![BhoomiAI End-to-End Architecture Flow](docs/flow.svg)
 
 ### What Is Built in This Repository
+- **Lyzr Multi-Agent Orchestration Hub (`/lyzr` & `/api/lyzr/*`):** Integrates **Lyzr Agent Studio** (`Manager` + `Kisan Sahayaka` + `Karnataka Law & R1–R16` + `Banker LSR & Remedy` workers) with 1-click agent provisioning, session-only key connect, execution telemetry, and deterministic preview fallback ([Lyzr Orchestration Guide](docs/LYZR_ORCHESTRATION.md)).
 - **Multi-Persona Frontend (`webapp/`):** React 19 + TypeScript + Vite + Tailwind experience spanning Farmer view (`/kisan`), Executive & Ops dashboards (`/overview`, `/dashboard`), Evidence Studio (`/evidence-studio`), Title Audit (`/title-report`), Ownership Lineage (`/ownership`), GIS Cadastral Map (`/gis`), Banker Stress / LSR & Escrow Terminal (`/finance`), Valuation (`/valuation`), Remediation Tracking (`/resolve`), Bhoomi Lab (`/lab`), and Voice Assistant (`/voice`).
 - **Strict Deterministic Discrepancy Engine (`R1–R15` + `R12G`):** Runs purely deterministic rules (`passed`, `findings_detected`, `not_assessable`, `failed`) with conservative Kannada/English Column 11 charge matching (`no_charge`, `released`, `outstanding`, `ambiguous`) so ambiguous wording never falsely clears a mortgage.
 - **Evidence Fingerprints & Stale-Review Protection:** Binds discrepancies to issue IDs and document/GIS content digests so any new upload invalidates stale sign-offs automatically.
@@ -94,7 +95,7 @@ Verification is documented transparently in [Validation Round 4](docs/VALIDATION
 
 | Category | Key Documents |
 |---|---|
-| **Architecture & API** | [Architecture](docs/ARCHITECTURE.md) · [API Inventory](docs/API_DOCUMENTATION.md) · [Technical Report](docs/TECHNICAL_REPORT.md) · [Diagrams](docs/DIAGRAMS_README.md) |
+| **Architecture & API** | [Architecture](docs/ARCHITECTURE.md) · [Lyzr Orchestration](docs/LYZR_ORCHESTRATION.md) · [API Inventory](docs/API_DOCUMENTATION.md) · [Technical Report](docs/TECHNICAL_REPORT.md) · [Diagrams](docs/DIAGRAMS_README.md) |
 | **Legal Rules & GIS** | [Extended Rules R6–R15](docs/RULES_R6_R15.md) · [Resolution Workflow](docs/RESOLUTION_WORKFLOW.md) · [Geo Overlap & Topology](docs/GEO_OVERLAP.md) |
 | **ML & Benchmarking** | [Dataset Card](docs/DATASET_CARD.md) · [ML Training Guide](docs/ML_TRAINING_GUIDE.md) · [Model Cards](docs/MODEL_CARDS.md) · [Evaluation Metrics](docs/evaluation.md) |
 | **Security & Status** | [Implementation Status](docs/IMPLEMENTATION_STATUS.md) · [Known Limitations](docs/KNOWN_LIMITATIONS.md) · [Security](docs/SECURITY.md) · [Validation Round 4](docs/VALIDATION_ROUND4.md) |

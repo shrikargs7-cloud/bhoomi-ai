@@ -5,6 +5,7 @@ All project documentation, architecture specifications, legal rules, ML model ca
 ---
 
 ## Architecture, Setup & User Guides
+- **[LYZR_ORCHESTRATION.md](LYZR_ORCHESTRATION.md)** — Manager + 3 Specialist Worker multi-agent orchestration via Lyzr Agent Studio (`/lyzr`) and \$100 credit setup.
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** — Core React/FastAPI/SQLAlchemy/LangGraph architecture, optimistic locking, evidence fingerprints, and component boundaries.
 - **[TECHNICAL_REPORT.md](TECHNICAL_REPORT.md)** — Engineering report covering implemented fixes, baseline findings, and pre-pilot requirements.
 - **[USER_GUIDE.md](USER_GUIDE.md)** — End-user guide for navigating BhoomiAI views.

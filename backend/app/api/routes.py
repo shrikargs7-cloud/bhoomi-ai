@@ -13,6 +13,7 @@ from app.api.routers.gis_valuation import router as gis_valuation_router
 from app.api.routers.reports import router as reports_router
 from app.api.routers.resolution import router as resolution_router
 from app.api.routers.retention import router as retention_router
+from app.api.routers.lyzr import router as lyzr_router
 
 router = APIRouter(prefix="/api")
 
@@ -26,3 +27,4 @@ router.include_router(resolution_router, tags=["Resolution Workflow"])
 router.include_router(retention_router, tags=["Retention & Privacy"])
 
 router.include_router(lab_router, tags=["Bhoomi Lab"])
+router.include_router(lyzr_router, tags=["Lyzr Agent Orchestration"])

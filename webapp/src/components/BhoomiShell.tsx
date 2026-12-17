@@ -25,12 +25,14 @@ import {
   TrendingUp,
   Mic,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
 import { DocumentEvidenceModal } from './DocumentEvidenceModal';
 import { KisanVoiceAssistantModal } from './KisanVoiceAssistantModal';
 
 const AUDIT_SUB_ITEMS = [
+  { to: '/lyzr', label: 'Lyzr Agent Hub', icon: Sparkles },
   { to: '/gis', label: 'Satellite Map', icon: MapPin },
   { to: '/documents', label: 'Documents & OCR', icon: FileText },
   { to: '/title-report', label: 'Title Audit (R1–R16)', icon: FileCheck },
@@ -289,6 +291,21 @@ export const BhoomiShell: React.FC<{ children: React.ReactNode }> = ({ children 
                 </div>
               )}
             </div>
+
+            {/* Lyzr Agent Orchestration Trigger */}
+            <button
+              type="button"
+              onClick={() => navigate('/lyzr')}
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                path === '/lyzr'
+                  ? 'bg-amber-400 border-amber-500 text-slate-950 shadow-xs'
+                  : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-900'
+              }`}
+              title="Open Lyzr Multi-Agent Orchestration Hub"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Lyzr AI</span>
+            </button>
 
             {/* Voice AI Trigger */}
             <button

@@ -19,6 +19,7 @@ const KisanFarmerPage = lazy(() => import('./pages/KisanFarmerPage').then((m) =>
 const LandingPage = lazy(() => import('./pages/LandingPage').then((m) => ({ default: m.LandingPage })));
 const VoicePage = lazy(() => import('./pages/VoicePage').then((m) => ({ default: m.VoicePage })));
 const AdversarialSandboxPage = lazy(() => import('./pages/AdversarialSandboxPage').then((m) => ({ default: m.AdversarialSandbox })));
+const LyzrAgentsPage = lazy(() => import('./pages/LyzrAgentsPage').then((m) => ({ default: m.LyzrAgentsPage })));
 
 const RouteFallback: React.FC = () => (
   <div className="mx-auto max-w-7xl px-6 py-12 text-center text-xs font-semibold text-slate-500">
@@ -60,6 +61,7 @@ export const App: React.FC = () => {
                       <Route path="/adversarial" element={<AdversarialSandboxPage />} />
                       <Route path="/kisan" element={<KisanFarmerPage />} />
                       <Route path="/voice" element={<VoicePage />} />
+                      <Route path="/lyzr" element={<LyzrAgentsPage />} />
 
                       {/* Legacy / Aliased Routes */}
                       <Route path="/oxland" element={<OverviewDashboard />} />
