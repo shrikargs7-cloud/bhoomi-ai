@@ -15,3 +15,15 @@ services:
         value: "true"
       - key: BHOOMI_RATE_LIMIT_RPM
         value: "120"
+      - key: LYZR_API_KEY
+        sync: false
+      - key: LYZR_MANAGER_AGENT_ID
+        sync: false
+      - key: LYZR_KISAN_AGENT_ID
+        sync: false
+      - key: LYZR_LEGAL_AGENT_ID
+        sync: false
+      - key: LYZR_REMEDY_AGENT_ID
+        sync: false
+      - key: LYZR_MODEL
+        value: gpt-4o-mini
