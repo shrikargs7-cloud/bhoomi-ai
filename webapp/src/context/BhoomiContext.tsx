@@ -10,6 +10,7 @@ import { Lang, UI_STRINGS } from '../i18n/strings';
 import { staticDemoFetch } from '../lib/staticDemoApi';
 
 export const API_BASE = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8000/api';
+export const LYZR_API_BASE = (import.meta.env.VITE_LYZR_API_BASE || '').trim().replace(/\/+$/, '');
 const FORCE_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
 
 export interface EvidenceModalTarget {
@@ -116,15 +117,34 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const apiFetch = useCallback(
     async (path: string, init: RequestInit = {}) => {
-      if (FORCE_STATIC_DEMO) {
-        return staticDemoFetch(path, init);
-      }
       const headers = new Headers(init.headers || {});
       // The caller's role is derived server-side from the bearer token only.
       // Sending a role header here previously let any signed-in user act as a
       // reviewer; the backend now ignores such headers entirely.
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);
+      }
+      if (path.startsWith('/lyzr/') && LYZR_API_BASE) {
+        const controller = new AbortController();
+        const timeoutMs = (init.method || 'GET').toUpperCase() === 'GET' ? 12000 : 60000;
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const liveRes = await fetch(`${LYZR_API_BASE}${path}`, {
+            ...init,
+            headers,
+            signal: controller.signal,
+          });
+          if (liveRes.ok) {
+            return liveRes;
+          }
+        } catch {
+          // Live Lyzr tunnel/API unreachable; fall back cleanly below
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      if (FORCE_STATIC_DEMO) {
+        return staticDemoFetch(path, init);
       }
       return await fetch(`${API_BASE}${path}`, { ...init, headers });
     },

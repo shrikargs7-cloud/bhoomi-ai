@@ -26,6 +26,7 @@ import { ZeroTpaEscrowTerminal } from '../components/ZeroTpaEscrowTerminal';
 import { KisanVoiceAssistantModal } from '../components/KisanVoiceAssistantModal';
 import { GoogleParcelMap } from '../components/gis/GoogleParcelMap';
 import { LeafletParcelMap } from '../components/gis/LeafletParcelMap';
+import { LyzrQuickAssistant } from '../components/LyzrQuickAssistant';
 import {
   FARMER_TERMS,
   SAMPLE_MANUAL_DATASET,
@@ -278,6 +279,35 @@ export const KisanFarmerPage: React.FC = () => {
           </button>
         </div>
       </section>
+
+      {/* LIVE LYZR MULTI-AGENT FARMER GUIDE */}
+      <LyzrQuickAssistant
+        persona="farmer"
+        title={kn ? 'ಲೈಜರ್ AI ರೈತ ಮಾರ್ಗದರ್ಶಿ (Ask Lyzr AI)' : 'Ask Lyzr AI — Plain-Language Kisan Sahayaka'}
+        subtitle={
+          kn
+            ? 'ನಿಮ್ಮ ಜಮೀನಿನ ದಾಖಲೆಗಳು, ಫಾರ್ಮ್ 21 ಅಥವಾ ಬ್ಯಾಂಕ್ ಸಾಲದ ಬಗ್ಗೆ ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ತಕ್ಷಣ ಕೇಳಿ.'
+            : 'Ask our 4-agent assistant about Form 21 steps, loan blockers, or boundary issues in English or Kannada.'
+        }
+        defaultLang={kn ? 'kn' : 'en'}
+        prompts={[
+          {
+            label: kn ? 'ಕನ್ನಡದಲ್ಲಿ ವಿವರಿಸಿ' : 'Explain my land issues in Kannada',
+            query: 'Explain my land issues and exact steps at Nadakacheri or bank in simple spoken Kannada.',
+            lang: 'kn',
+          },
+          {
+            label: 'Form 21 inheritance checklist',
+            query: 'Draft a plain step-by-step Form 21 inheritance mutation and Vamsha Vruksha checklist.',
+            lang: 'en',
+          },
+          {
+            label: 'Can I get a bank loan safely?',
+            query: 'Explain what currently blocks a crop/mortgage loan on my parcel and what is safe to sign.',
+            lang: 'en',
+          },
+        ]}
+      />
 
       {/* STEP 1: UPLOAD YOUR LAND PAPER */}
       <section className="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs space-y-5">

@@ -21,6 +21,7 @@ import { useBhoomi } from '../context/BhoomiContext';
 import { ValuationResponse } from '../types/bhoomi';
 import { BANKER_TERMS, deriveLiveAnalytics } from '../lib/domainAnalytics';
 import { TermBadge } from '../components/TermBadge';
+import { LyzrQuickAssistant } from '../components/LyzrQuickAssistant';
 
 type BankerTab = 'credit_risk' | 'lsr_audit' | 'collateral_pool';
 type StressScenario = 'base' | 'monsoon' | 'distress';
@@ -424,6 +425,28 @@ export const FinanceDashboardPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* LIVE LYZR BANKER LSR & CREDIT RISK ASSISTANT */}
+      <LyzrQuickAssistant
+        persona="banker"
+        title="Ask Lyzr AI — Banker LSR & Sanction Underwriting Assistant"
+        subtitle="Generate Legal Scrutiny Report (LSR) summaries, Column 11 mortgage audits, and Pre-Disbursement Conditions grounded on verified findings."
+        defaultLang="en"
+        prompts={[
+          {
+            label: 'Draft Banker LSR Memo',
+            query: 'Draft a crisp Banker Legal Scrutiny Report (LSR) memo covering chain of title, R1-R16 blockers, and sanction readiness.',
+          },
+          {
+            label: 'Audit Column 11 Mortgage Risk',
+            query: 'Audit Column 11 encumbrances, Canara Bank charge status, CERSAI/MODT risk, and required discharge proofs.',
+          },
+          {
+            label: 'Pre-Disbursement Conditions (CPD)',
+            query: 'List mandatory pre-disbursement sanction conditions (CPDs) and LTV/DSCR covenants before loan release.',
+          },
+        ]}
+      />
 
       {activeTab === 'credit_risk' && (
         <div className="space-y-6">
