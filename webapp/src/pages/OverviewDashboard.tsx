@@ -7,6 +7,7 @@ import {
   Download,
   ArrowUpRight,
   Maximize2,
+  Upload,
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useBhoomi } from '../context/BhoomiContext';
@@ -39,7 +40,7 @@ const FALLBACK_GEOJSON = {
 
 export const OverviewDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const { activeCase, apiFetch, downloadReadinessPdf, showToast } = useBhoomi();
+  const { activeCase, apiFetch, downloadReadinessPdf, uploadDocumentsBatch, showToast } = useBhoomi();
   const [gisData, setGisData] = useState<GeoJsonResponse | null>(null);
   const [googleAuthFailed, setGoogleAuthFailed] = useState(false);
 
@@ -96,10 +97,8 @@ export const OverviewDashboard: React.FC = () => {
       }));
     if (liveDiscrepancies.length > 0) return liveDiscrepancies;
     return [
-      { id: 1, title: 'Annual Monitoring & Khata Audit', due: 'Due in 7 days', urgency: 'normal' },
-      { id: 2, title: 'RTC Pahani & Mutation Sync', due: 'Due in 15 days', urgency: 'normal' },
-      { id: 3, title: '11E Phodi Sketch & Boundary Check', due: 'Due in 30 days', urgency: 'warning' },
-      { id: 4, title: 'EC Form 16 Renewal Verification', due: 'Due in 45 days', urgency: 'normal' },
+      { id: 1, title: 'All Deterministic Title Checks Passed (R1–R16)', due: 'Clear', urgency: 'normal' },
+      { id: 2, title: 'Optional: Obtain Panel Advocate Final Signature', due: 'Ready', urgency: 'normal' },
     ];
   }, [activeCase?.discrepancies]);
 
@@ -110,6 +109,52 @@ export const OverviewDashboard: React.FC = () => {
   ];
 
   const donutOffset = Number((251.2 * (1 - analytics.compliancePct / 100)).toFixed(1));
+
+  if (!activeCase) {
+    return (
+      <div className="max-w-4xl mx-auto py-12 space-y-6">
+        <div className="rounded-3xl bg-white border border-slate-200 p-8 md:p-10 shadow-xs text-center space-y-5">
+          <div className="mx-auto h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+            <FileText className="w-7 h-7" />
+          </div>
+          <div className="space-y-2 max-w-xl mx-auto">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Executive Overview</p>
+            <h1 className="text-2xl font-extrabold text-slate-900">
+              Upload Karnataka Land Documents to View Executive Summary
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              No preloaded demo records are displayed. Upload your Karnataka Form 16 RTC, Form 12 Mutation (MR), and Kaveri Form 15 EC to generate your live satellite view, compliance score, and executive audit tasks.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <label className="inline-flex items-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 text-sm font-bold shadow-sm transition cursor-pointer">
+              <Upload className="w-4 h-4" />
+              <span>Upload Karnataka PDFs Now</span>
+              <input
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                className="hidden"
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  if (files.length) void uploadDocumentsBatch(files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3 text-sm font-bold transition cursor-pointer"
+            >
+              <span>Go to Step 1 Intake</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 pb-12">
