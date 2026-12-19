@@ -74,16 +74,12 @@ export const KisanFarmerPage: React.FC = () => {
   const {
     lang,
     activeCase,
-    selectCase,
-    user,
+    clearAllCases,
     apiFetch,
     showToast,
     downloadReadinessPdf,
-    uploadDocument,
+    uploadDocumentsBatch,
     uploadProgress,
-    createCase,
-    registerUser,
-    loginUser,
   } = useBhoomi();
 
   const [valuation, setValuation] = useState<ValuationResponse | null>(null);
@@ -100,7 +96,8 @@ export const KisanFarmerPage: React.FC = () => {
   const [showCounterModal, setShowCounterModal] = useState(false);
   const [counterPrice, setCounterPrice] = useState('4400000');
   const [isListed, setIsListed] = useState(false);
-  const [creatingPrivate, setCreatingPrivate] = useState(false);
+  const [manualSubmitted, setManualSubmitted] = useState<Record<string, boolean>>({});
+  const needsManualVerification = Boolean(activeCase && activeCase.discrepancies.length > 0);
 
   const activeGmapsKey =
     (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim() ||
@@ -162,48 +159,20 @@ export const KisanFarmerPage: React.FC = () => {
     },
   ]);
 
-  const handleStartPrivateCase = async () => {
-    setCreatingPrivate(true);
-    try {
-      if (!user) {
-        const demoEmail = 'farmer.demo@bhoomiai.local';
-        const demoPass = 'BhoomiDemo#2026';
-        let ok = await loginUser(demoEmail, demoPass);
-        if (!ok) {
-          ok = await registerUser('Ramesh H. Gowda (Farmer)', demoEmail, demoPass, 'farmer');
-        }
-        if (!ok) {
-          showToast('Please sign in from the top bar to upload private documents.', 'warn');
-          return;
-        }
+  const handleFilesUpload = async (files: File[]) => {
+    if (!files.length) return;
+    const processed: File[] = [];
+    for (const file of files) {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.json') || lower.endsWith('.csv') || lower.endsWith('.txt')) {
+        const text = await file.text();
+        processed.push(buildManualDatasetPdfFile(text, file.name));
+      } else {
+        processed.push(file);
       }
-      await createCase({
-        case_name: 'My Karnataka Land Record Check',
-        survey_number: '64/2',
-        village: 'Somanahalli',
-        hobli: 'Kasaba',
-        taluk: 'Maddur',
-        district: 'Mandya',
-        external_llm_consent: false,
-      });
-    } finally {
-      setCreatingPrivate(false);
     }
+    await uploadDocumentsBatch(processed);
   };
-
-  const handleFileUpload = async (file: File) => {
-    const lower = file.name.toLowerCase();
-    if (lower.endsWith('.json') || lower.endsWith('.csv') || lower.endsWith('.txt')) {
-      const text = await file.text();
-      const pdfFile = buildManualDatasetPdfFile(text, file.name);
-      showToast(`Converted dataset (${file.name}) to Karnataka RTC PDF — running analytics...`, 'ok');
-      await uploadDocument(pdfFile);
-    } else {
-      await uploadDocument(file);
-    }
-  };
-
-  const baseUrl = import.meta.env.BASE_URL || '/';
 
   const handleSendCounter = () => {
     if (!selectedBuyer) return;
@@ -235,9 +204,13 @@ export const KisanFarmerPage: React.FC = () => {
             {kn ? 'ನಿಮ್ಮ ಜಮೀನನ್ನು ಪರೀಕ್ಷಿಸಿ ಮತ್ತು ನೇರವಾಗಿ ಮಾರಾಟ ಮಾಡಿ' : 'Check Your Land & Sell Directly Without Brokers'}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            {kn
-              ? `ಸರ್ವೆ ನಂ. ${analytics.surveyNumber} · ${analytics.village} · ${analytics.extentDisplay}. ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, ನೈಜ ಮಾರುಕಟ್ಟೆ ಬೆಲೆ ನೋಡಿ ಮತ್ತು ನೇರವಾಗಿ ಮಾರಾಟ ಮಾಡಿ.`
-              : `Currently viewing Survey ${analytics.surveyNumber} (${analytics.village}, ${analytics.extentDisplay}). Upload your land paper, see your real market price, check your land on Google Satellite, and accept direct offers.`}
+            {activeCase
+              ? kn
+                ? `ಸರ್ವೆ ನಂ. ${analytics.surveyNumber} · ${analytics.village} · ${analytics.extentDisplay}. ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ದಾಖಲೆಗಳ ಆಧಾರದ ಮೇಲೆ ಸಂಪೂರ್ಣ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ.`
+                : `Analyzed from your uploaded files: Survey ${analytics.surveyNumber} (${analytics.village}, ${analytics.taluk}, ${analytics.extentDisplay}). Review extracted ownership, blockers, satellite boundary, and direct offers below.`
+              : kn
+                ? 'ಮೊದಲು ನಿಮ್ಮ ಕರ್ನಾಟಕ ಭೂ ದಾಖಲೆಗಳನ್ನು (ಪಹಣಿ/RTC, ಮ್ಯುಟೇಶನ್ MR, EC) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ದಾಖಲೆಗಳ ಆಧಾರದ ಮೇಲೆ ಮಾತ್ರ ವರದಿ ತೋರಿಸಲಾಗುತ್ತದೆ.'
+                : 'Start by uploading your Karnataka land documents (Form 16 RTC / Pahani, Form 12 Mutation MR, Kaveri Form 15 EC, Partition / Death Certificate). All audit findings, satellite view, and valuation are generated strictly from your uploaded files.'}
           </p>
         </div>
 
@@ -254,13 +227,34 @@ export const KisanFarmerPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              if (!activeCase) {
+                showToast('Upload your Karnataka land documents in Step 1 first.', 'warn');
+                return;
+              }
+              if (needsManualVerification) {
+                showToast(
+                  `Escrow locked: ${activeCase.discrepancies.length} unclear finding(s) routed for Manual Advocate Verification.`,
+                  'warn'
+                );
+                return;
+              }
               setEscrowBuyer(buyersList[0]);
               setShowEscrowModal(true);
             }}
-            className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 hover:bg-black text-white px-5 py-3 text-sm font-bold shadow-sm transition cursor-pointer"
+            className={`inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold shadow-sm transition cursor-pointer ${
+              needsManualVerification
+                ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                : 'bg-slate-900 hover:bg-black text-white'
+            }`}
           >
-            <Lock className="w-4 h-4 text-emerald-400" />
-            <span>{kn ? 'ಎಸ್ಕ್ರೋ ವಾಲ್ಟ್' : 'Open Safe Escrow'}</span>
+            <Lock className="w-4 h-4 text-emerald-300" />
+            <span>
+              {needsManualVerification
+                ? 'Held: Manual Verification'
+                : kn
+                  ? 'ಎಸ್ಕ್ರೋ ವಾಲ್ಟ್'
+                  : 'Open Safe Escrow'}
+            </span>
           </button>
         </div>
       </section>
@@ -306,70 +300,25 @@ export const KisanFarmerPage: React.FC = () => {
                 {kn ? 'ನಿಮ್ಮ ಜಮೀನಿನ ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ' : 'Upload Your Land Record (Pahani / RTC / Sale Deed)'}
               </h2>
               <p className="text-xs text-slate-500">
-                Upload a Karnataka Form 16 RTC (Pahani), Form 12 Mutation (MR), or Kaveri Form 15 EC PDF/image
+                Select one or multiple Karnataka revenue PDFs/images (Form 16 RTC, Form 12 MR, Kaveri Form 15 EC, Death Cert, Partition Sketch)
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
-            <a
-              href={`${baseUrl}demo-docs/KA_Clear_RTC_Form16_Sy64_2.pdf`}
-              download="KA_Clear_RTC_Form16_Sy64_2.pdf"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
+          {activeCase && (
+            <button
+              type="button"
+              onClick={() => {
+                setValuation(null);
+                setGisData(null);
+                clearAllCases();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-red-50 border border-slate-200 hover:border-red-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-red-700 transition cursor-pointer self-start sm:self-center"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Clear KA RTC (Sy 64/2)</span>
-            </a>
-            <a
-              href={`${baseUrl}demo-docs/KA_Unclear_RTC_Form16_Sy142_2A.pdf`}
-              download="KA_Unclear_RTC_Form16_Sy142_2A.pdf"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Unclear KA RTC (Sy 142/2A)</span>
-            </a>
-          </div>
-        </div>
-
-        {/* QUICK SWITCH BETWEEN THE 2 KARNATAKA DEMO RECORDS */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => selectCase('BHOOMI-CLEAN-002')}
-            className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between gap-3 ${
-              activeCase?.case_id === 'BHOOMI-CLEAN-002'
-                ? 'border-emerald-600 bg-emerald-50/70'
-                : 'border-slate-200 bg-slate-50/60 hover:border-emerald-300'
-            }`}
-          >
-            <div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Record 1 · CLEAR KARNATAKA TITLE
-              </span>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">Maddur Survey 64/2 · Somanahalli, Mandya</p>
-              <p className="text-xs text-slate-600 mt-0.5">Smt. Kavitha H. Gowda · 2 Ac 20 Gt · 0 Blockers · NIL Charge</p>
-            </div>
-            <ArrowRight className="w-4 h-4 text-emerald-700 shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => selectCase('BHOOMI-DEMO-001')}
-            className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between gap-3 ${
-              activeCase?.case_id === 'BHOOMI-DEMO-001'
-                ? 'border-red-500 bg-red-50/60'
-                : 'border-slate-200 bg-slate-50/60 hover:border-red-300'
-            }`}
-          >
-            <div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-red-700">
-                <AlertTriangle className="w-3.5 h-3.5" /> Record 2 · UNCLEAR / DISPUTED RECORD
-              </span>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">Pandavapura Survey 142/2A · Katteri, Mandya</p>
-              <p className="text-xs text-slate-600 mt-0.5">Late Boregowda (2004) · 4 Ac 08 Gt · 4 High Blockers (R1/R4/R2/R8)</p>
-            </div>
-            <ArrowRight className="w-4 h-4 text-red-700 shrink-0" />
-          </button>
+              <X className="w-3.5 h-3.5" />
+              <span>Start New Check (Clear Files)</span>
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -383,20 +332,21 @@ export const KisanFarmerPage: React.FC = () => {
             </div>
             <div>
               <p className="font-bold text-sm text-slate-900">
-                {kn ? 'ಕ್ಯಾಮೆರಾ ಮೂಲಕ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ' : 'Scan Paper with Camera'}
+                {kn ? 'ಕ್ಯಾಮೆರಾ ಮೂಲಕ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ' : 'Scan Document with Camera'}
               </p>
-              <p className="text-xs text-slate-500 mt-0.5">Auto-crops and checks clarity before reading</p>
+              <p className="text-xs text-slate-500 mt-0.5">Auto-crops and checks clarity before OCR</p>
             </div>
           </button>
 
           <label className="p-6 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:bg-slate-50 transition flex items-center gap-4 text-left cursor-pointer">
             <input
               type="file"
+              multiple
               accept=".pdf,.png,.jpg,.jpeg,.webp,.json,.csv,.txt"
               className="hidden"
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleFileUpload(f);
+                const list = e.target.files ? Array.from(e.target.files) : [];
+                if (list.length) handleFilesUpload(list);
                 e.target.value = '';
               }}
             />
@@ -405,12 +355,56 @@ export const KisanFarmerPage: React.FC = () => {
             </div>
             <div>
               <p className="font-bold text-sm text-slate-900">
-                {kn ? 'PDF ಅಥವಾ ಫೈಲ್ ಆಯ್ಕೆಮಾಡಿ' : 'Choose PDF, Photo, or Dataset'}
+                {kn ? 'ಕರ್ನಾಟಕ ದಾಖಲೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ (ಬಹು ಫೈಲ್‌ಗಳು)' : 'Upload Karnataka PDFs / Scans (Multiple Allowed)'}
               </p>
-              <p className="text-xs text-slate-500 mt-0.5">Instant ownership, mortgage &amp; valuation check</p>
+              <p className="text-xs text-slate-500 mt-0.5">Select all RTC, MR, EC &amp; Partition files together or add one by one</p>
             </div>
           </label>
         </div>
+
+        {/* UPLOADED FILES TRAY */}
+        {activeCase && activeCase.documents.length > 0 && (
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+                Uploaded &amp; Analyzed Documents ({activeCase.documents.length})
+              </p>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  activeCase.discrepancies.length === 0
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-red-100 text-red-800'
+                }`}
+              >
+                {activeCase.discrepancies.length === 0 ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" /> CLEAR TITLE (0 BLOCKERS)
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="w-3.5 h-3.5" /> UNCLEAR ({activeCase.discrepancies.length} BLOCKERS)
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {activeCase.documents.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="rounded-xl bg-white border border-slate-200 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">{doc.filename}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {doc.doc_type} · {doc.file_size_kb} KB · {Math.round(doc.ocr_quality_score * 100)}% conf
+                    </p>
+                  </div>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {uploadProgress && (
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2 text-xs">
@@ -428,6 +422,124 @@ export const KisanFarmerPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* GATE STEPS 2 & 3 STRICTLY ON UPLOADED FILES (ZERO DEMO DATA BEFORE UPLOAD) */}
+      {!activeCase ? (
+        <section className="rounded-3xl bg-white border border-slate-200 p-8 shadow-xs space-y-6">
+          <div className="max-w-2xl space-y-1.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Proper Verification Procedure</p>
+            <h2 className="text-xl font-extrabold text-slate-900">
+              Upload Your Karnataka Land Documents in Step 1 to Generate Your Report
+            </h2>
+            <p className="text-sm text-slate-600">
+              No preloaded demo records are shown. As soon as you upload your Karnataka revenue files above, BhoomiAI automatically runs the full 3-stage verification pipeline on your files:
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+              <p className="text-xs font-bold text-emerald-700">STAGE 1 · DOCUMENT EXTRACTION</p>
+              <p className="text-sm font-bold text-slate-900">Reads Karnataka Form 16 RTC, Form 12 MR &amp; Kaveri Form 15 EC</p>
+              <p className="text-xs text-slate-600">Extracts Survey No, Khatedar, Extent (Acres–Guntas), Mutation Reference, and Column 11 Liabilities.</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+              <p className="text-xs font-bold text-emerald-700">STAGE 2 · DETERMINISTIC LEGAL AUDIT</p>
+              <p className="text-sm font-bold text-slate-900">Cross-Checks Deceased Owners, Oral Splits, Extent &amp; Mortgages</p>
+              <p className="text-xs text-slate-600">Flags statutory blockers (R1 KLR S.128, R2 Extent, R4 HSA S.6, R8 Col 11 Charge) with exact citations or certifies a Clear Title.</p>
+            </div>
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-1.5">
+              <p className="text-xs font-bold text-emerald-700">STAGE 3 · VALUATION, SATELLITE &amp; CREDIT</p>
+              <p className="text-sm font-bold text-slate-900">Google Satellite Boundary, Market Worth &amp; Bank Readiness</p>
+              <p className="text-xs text-slate-600">Plots the parcel on Google Satellite, computes fair market value vs. guidance floor, and enables direct escrow or banker underwriting.</p>
+            </div>
+          </div>
+        </section>
+      ) : (
+      <>
+      {/* MANUAL VERIFICATION GATE — AUTOMATICALLY TRIGGERED FOR ANY UNCLEAR RECORD */}
+      {needsManualVerification && (
+        <section className="rounded-3xl bg-red-50/90 border-2 border-red-300 p-6 shadow-xs space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-red-200 pb-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 rounded-full bg-red-600 text-white px-3 py-1 text-xs font-extrabold uppercase tracking-wide">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Routed for Manual Verification · Human Advocate Gate</span>
+              </div>
+              <h2 className="text-xl font-extrabold text-red-950">
+                Unclear Land Record Detected ({activeCase.discrepancies.length} Statutory Blockers) — Automated Approval Blocked
+              </h2>
+              <p className="text-xs text-red-900 leading-relaxed max-w-3xl">
+                Because BhoomiAI detected conflicting or incomplete legal evidence across your uploaded Karnataka documents, this parcel cannot proceed to direct sale or instant bank sanction automatically. It has been queued for <strong>Manual Verification by an Empanelled Karnataka Land Advocate</strong> (Ticket <code className="font-bold">MV-{activeCase.case_id}</code>).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setManualSubmitted((prev) => ({ ...prev, [activeCase.case_id]: true }));
+                  showToast(
+                    `Case MV-${activeCase.case_id} escalated to Manual Verification Queue (Empanelled Advocate).`,
+                    'ok'
+                  );
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+                  manualSubmitted[activeCase.case_id]
+                    ? 'bg-emerald-700 text-white'
+                    : 'bg-red-700 hover:bg-red-800 text-white'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>
+                  {manualSubmitted[activeCase.case_id]
+                    ? 'Queued for Advocate Review ✓'
+                    : 'Confirm Escalation to Manual Review'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/evidence-studio')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-red-100 border border-red-300 px-4 py-2.5 text-xs font-bold text-red-900 transition cursor-pointer"
+              >
+                <span>Inspect Scans in Evidence Studio</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {activeCase.discrepancies.map((d) => (
+              <div key={d.id} className="rounded-2xl bg-white border border-red-200 p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-lg bg-red-100 text-red-800 px-2.5 py-0.5 text-xs font-extrabold">
+                    {d.rule_id} · MANUAL REVIEW REQUIRED
+                  </span>
+                  <span className="text-[11px] font-bold text-amber-800 uppercase">
+                    {d.review_status || 'pending'}
+                  </span>
+                </div>
+                <p className="text-sm font-bold text-slate-900">{d.rule_name}</p>
+                <p className="text-xs text-slate-600 leading-relaxed">{d.explanation}</p>
+                <p className="text-xs font-semibold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                  <strong>Required Fix:</strong> {d.suggested_next_step}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-950">
+            <span>
+              <strong>Policy:</strong> The agent proposes; a licensed human advocate must verify evidence and sign off before any Form 21 filing, loan sanction, or sale escrow.
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/resolve')}
+              className="font-bold text-amber-900 underline hover:text-black cursor-pointer"
+            >
+              Open Full Resolution &amp; Advocate Checklist →
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* STEP 2: YOUR LAND SUMMARY, REAL MARKET PRICE & REAL GOOGLE SATELLITE MAP */}
       <section className="space-y-4">
@@ -616,7 +728,31 @@ export const KisanFarmerPage: React.FC = () => {
         </div>
       </section>
 
-      {/* STEP 3: DIRECT VERIFIED BUYERS */}
+      {/* STEP 3: DIRECT VERIFIED BUYERS (LOCKED IF ROUTED TO MANUAL VERIFICATION) */}
+      {needsManualVerification ? (
+        <section className="rounded-3xl bg-slate-900 text-white p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-xs font-bold text-amber-300">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Step 3 Held · Pending Manual Advocate Verification</span>
+            </div>
+            <h2 className="text-lg font-bold">
+              Direct Sale Marketplace &amp; Safe Escrow Are Locked Until Manual Verification Clears
+            </h2>
+            <p className="text-xs text-slate-300 max-w-2xl">
+              To protect both the farming family and buyers/lenders, unclear records with active statutory blockers ({activeCase.discrepancies.map((d) => d.rule_id).join(', ')}) cannot enter Escrow until an empanelled advocate completes manual verification and remediation.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/resolve')}
+            className="shrink-0 inline-flex items-center gap-2 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-5 py-3 text-xs font-extrabold transition cursor-pointer"
+          >
+            <span>Go to Manual Verification Queue</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </section>
+      ) : (
       <section className="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
@@ -716,6 +852,7 @@ export const KisanFarmerPage: React.FC = () => {
           })}
         </div>
       </section>
+      )}
 
       {/* CLEAN COLLAPSIBLE GUIDE FOR COMPLEX LAND RECORD TERMS */}
       <section className="rounded-3xl bg-white border border-slate-200 shadow-xs overflow-hidden">
@@ -751,6 +888,8 @@ export const KisanFarmerPage: React.FC = () => {
           </div>
         )}
       </section>
+      </>
+      )}
 
       {/* COUNTER-OFFER MODAL */}
       {showCounterModal && (
@@ -827,7 +966,7 @@ export const KisanFarmerPage: React.FC = () => {
       <DocumentScannerModal
         isOpen={showScanner}
         onClose={() => setShowScanner(false)}
-        onCaptureComplete={(file) => handleFileUpload(file)}
+        onCaptureComplete={(file) => handleFilesUpload([file])}
       />
 
       <ZeroTpaEscrowTerminal

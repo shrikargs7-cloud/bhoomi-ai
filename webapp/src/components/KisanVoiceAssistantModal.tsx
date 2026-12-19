@@ -184,6 +184,8 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
   const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>('');
   const recognitionRef = useRef<any>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const analytics = useMemo(() => deriveLiveAnalytics(activeCase), [activeCase]);
@@ -212,17 +214,39 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
   }, [availableVoices, currentLang, selectedVoiceURI]);
 
   const greetingText = useMemo(() => {
+    if (!activeCase) {
+      if (currentLang === 'kn') {
+        return 'ನಮಸ್ಕಾರ! ಮೊದಲು ನಿಮ್ಮ ಕರ್ನಾಟಕ ಭೂ ದಾಖಲೆಗಳನ್ನು (ಪಹಣಿ / RTC, MR, EC) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಆಮೇಲೆ ಮಾರ್ಕೆಟ್ ರೇಟ್, ಸಾಲ ಅಥವಾ ಬ್ಯಾಂಕ್ ಲೋನ್ ಬಗ್ಗೆ ಕೇಳಿ.';
+      }
+      if (currentLang === 'hi') {
+        return 'नमस्ते जी! पहले अपने कर्नाटक जमीन के दस्तावेज (RTC, MR, EC) अपलोड कीजिए। उसके बाद मार्केट भाव, कर्ज या बैंक लोन के बारे में पूछिए।';
+      }
+      return 'Welcome to BhoomiAI Voice. Please upload your Karnataka land documents in Step 1 first — then ask me about ownership, Column 11 loans, market price, or bank credit risk.';
+    }
     if (currentLang === 'kn') {
-      return `ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ರೆಡಿ ಇದೆ. ಮಾರ್ಕೆಟ್ ರೇಟ್, ಪಹಣಿ ಸಾಲ ಅಥವಾ ಬ್ಯಾಂಕ್ ಲೋನ್ ಬಗ್ಗೆ ಏನಾದ್ರೂ ಕೇಳಿ.`;
+      return `ನಮಸ್ಕಾರ! ನಿಮ್ಮ ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಸರ್ವೆ ${analytics.surveyNumber} (${analytics.village}) ವಿಶ್ಲೇಷಣೆ ಸಿದ್ಧವಾಗಿದೆ. ಮಾರ್ಕೆಟ್ ರೇಟ್, ಪಹಣಿ ಸಾಲ ಅಥವಾ ಬ್ಯಾಂಕ್ ಲೋನ್ ಬಗ್ಗೆ ಕೇಳಿ.`;
     }
     if (currentLang === 'hi') {
-      return `नमस्ते जी! आपका सर्वे ${analytics.surveyNumber} (${analytics.village}) तैयार है। मार्केट भाव, कॉलम 11 कर्ज या बैंक लोन के बारे में कुछ भी पूछिए।`;
+      return `नमस्ते जी! आपका अपलोड किया गया सर्वे ${analytics.surveyNumber} (${analytics.village}) तैयार है। मार्केट भाव, कॉलम 11 कर्ज या बैंक लोन के बारे में कुछ भी पूछिए।`;
     }
-    return `Ready for Survey ${analytics.surveyNumber} in ${analytics.village}. Ask me about market valuation, Column 11 loans, or bank credit risk.`;
-  }, [currentLang, analytics.surveyNumber, analytics.village]);
+    return `Your uploaded Survey ${analytics.surveyNumber} in ${analytics.village} is ready. Ask me about title blockers, Column 11 loans, market valuation, or bank credit risk.`;
+  }, [activeCase, currentLang, analytics.surveyNumber, analytics.village]);
 
   const [chatLog, setChatLog] = useState<ChatMessage[]>([]);
   const [lastSpokenText, setLastSpokenText] = useState<string>('');
+
+  const stopAllAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setIsPlayingAudio(false);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -230,7 +254,7 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
         {
           sender: 'ai',
           text: greetingText,
-          time: 'Live Case',
+          time: activeCase ? 'Uploaded Case' : 'Ready',
         },
       ]);
       setLastSpokenText(greetingText);
@@ -238,10 +262,9 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
     } else {
       recognitionRef.current?.abort?.();
       setIsListening(false);
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      setIsPlayingAudio(false);
+      stopAllAudio();
     }
-  }, [isOpen, greetingText]);
+  }, [isOpen, greetingText, activeCase]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
@@ -249,11 +272,39 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
 
   if (!isOpen) return null;
 
-  const speakText = (text: string, langCode: 'kn' | 'hi' | 'en', rateOverride?: number) => {
+  const speakText = async (text: string, langCode: 'kn' | 'hi' | 'en', rateOverride?: number) => {
     setLastSpokenText(text);
-    if (!('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+    stopAllAudio();
     const cleaned = formatForSpeech(text, langCode);
+    const activeRate = rateOverride ?? speechRate;
+
+    // 1. Try studio-clear Neural TTS first (Edge Neural Voices: Neerja / Sapna Kannada / Swara Hindi)
+    try {
+      setIsPlayingAudio(true);
+      const res = await fetch('/api/neural-tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleaned, lang: langCode, rate: activeRate }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => setIsPlayingAudio(false);
+        audio.onerror = () => setIsPlayingAudio(false);
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback smoothly to browser Web Speech API when neural middleware is unavailable
+    }
+
+    if (!('speechSynthesis' in window)) {
+      setIsPlayingAudio(false);
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(cleaned);
     const chosenVoice =
       (selectedVoiceURI && availableVoices.find((v) => v.voiceURI === selectedVoiceURI)) ||
@@ -265,8 +316,8 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
     } else {
       utterance.lang = langCode === 'kn' ? 'kn-IN' : langCode === 'hi' ? 'hi-IN' : 'en-US';
     }
-    utterance.rate = rateOverride ?? speechRate;
-    utterance.pitch = 1.04;
+    utterance.rate = activeRate;
+    utterance.pitch = 1.02;
     utterance.onstart = () => setIsPlayingAudio(true);
     utterance.onend = () => setIsPlayingAudio(false);
     utterance.onerror = () => setIsPlayingAudio(false);
@@ -278,7 +329,13 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
     const clean = rawText.trim();
     if (!clean) return;
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const answer = answerVoiceQuery(clean, currentLang, analytics);
+    const answer = !activeCase
+      ? {
+          text: greetingText,
+          navigateTo: undefined,
+          navigateLabel: undefined,
+        }
+      : answerVoiceQuery(clean, currentLang, analytics);
     setChatLog((prev) => [
       ...prev,
       { sender: 'farmer', text: clean, time: now },
@@ -291,7 +348,7 @@ export const KisanVoiceAssistantModal: React.FC<{ isOpen: boolean; onClose: () =
       },
     ]);
     setCustomInput('');
-    speakText(answer.text, currentLang);
+    void speakText(answer.text, currentLang);
   };
 
   const toggleLiveMic = () => {

@@ -1,430 +1,602 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText,
   CheckCircle2,
   AlertTriangle,
-  Clock,
-  ShieldAlert,
   Search,
   ZoomIn,
   ZoomOut,
-  Maximize2,
   Download,
-  Share2,
+  Upload,
+  ShieldCheck,
+  Edit3,
   Check,
-  Send,
+  X,
   Eye,
-  FileCheck,
-  Cpu,
   Layers,
+  Cpu,
   ArrowRight,
 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
-
-interface ExtractedField {
-  id: string;
-  field_name: string;
-  label: string;
-  value: string;
-  confidence: number;
-  bbox: { x: number; y: number; w: number; h: number };
-  category: 'Header' | 'Text' | 'Table' | 'Extent' | 'Mortgage';
-}
+import { getUploadedDocUrl } from '../lib/staticDemoApi';
 
 export const EvidenceStudioPage: React.FC = () => {
-  const { activeCase, downloadReadinessPdf, showToast } = useBhoomi();
-  const [selectedFieldId, setSelectedFieldId] = useState<string>('f1');
-  const [zoom, setZoom] = useState(100);
-  const [reviewNote, setReviewNote] = useState('');
-  const [isApproved, setIsApproved] = useState(false);
+  const navigate = useNavigate();
+  const {
+    activeCase,
+    uploadDocumentsBatch,
+    clearAllCases,
+    downloadReadinessPdf,
+    reviewDiscrepancy,
+    showToast,
+  } = useBhoomi();
 
-  const extractedFields: ExtractedField[] = [
-    {
-      id: 'f1',
-      field_name: 'survey_number',
-      label: 'Survey Number',
-      value: '84/1',
-      confidence: 99,
-      bbox: { x: 45, y: 110, w: 120, h: 24 },
-      category: 'Header',
-    },
-    {
-      id: 'f2',
-      field_name: 'total_extent',
-      label: 'Total Extent',
-      value: '4 Acres 12 Guntas',
-      confidence: 98,
-      bbox: { x: 45, y: 145, w: 210, h: 24 },
-      category: 'Extent',
-    },
-    {
-      id: 'f3',
-      field_name: 'owner_name',
-      label: 'Recorded Khatedar',
-      value: 'Basavaraju S/o Late Nanjegowda',
-      confidence: 97,
-      bbox: { x: 45, y: 180, w: 320, h: 24 },
-      category: 'Text',
-    },
-    {
-      id: 'f4',
-      field_name: 'mutation_number',
-      label: 'Mutation Register',
-      value: 'MR-2018-091',
-      confidence: 96,
-      bbox: { x: 45, y: 215, w: 180, h: 24 },
-      category: 'Header',
-    },
-    {
-      id: 'f5',
-      field_name: 'charge_status',
-      label: 'Encumbrance / Mortgage',
-      value: 'MRT-2020-002 Canara Bank (Active)',
-      confidence: 95,
-      bbox: { x: 45, y: 250, w: 300, h: 28 },
-      category: 'Mortgage',
-    },
-    {
-      id: 'f6',
-      field_name: 'soil_classification',
-      label: 'Soil Classification',
-      value: 'Dry Agricultural (Kharab B: 0-02)',
-      confidence: 94,
-      bbox: { x: 45, y: 290, w: 260, h: 24 },
-      category: 'Table',
-    },
-    {
-      id: 'f7',
-      field_name: 'jurisdiction',
-      label: 'Revenue Taluk & Hobli',
-      value: 'Ramanagara, Kasaba Hobli',
-      confidence: 99,
-      bbox: { x: 45, y: 75, w: 250, h: 22 },
-      category: 'Header',
-    },
-  ];
+  const docs = activeCase?.documents || [];
+  const [selectedDocId, setSelectedDocId] = useState<string>('');
+  const [selectedFieldId, setSelectedFieldId] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'pdf' | 'boxes'>('pdf');
+  const [zoom, setZoom] = useState<number>(100);
+  const [fieldQuery, setFieldQuery] = useState<string>('');
+  const [editingFieldId, setEditingFieldId] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState<string>('');
+  const [localOverrides, setLocalOverrides] = useState<Record<string, { value: string; verified: boolean }>>({});
+  const [advocateNote, setAdvocateNote] = useState<string>('');
+  const [attested, setAttested] = useState<boolean>(false);
 
-  const handleApprove = () => {
-    setIsApproved(true);
-    showToast('Document verification and reviewer attestation recorded with cryptographic hash.', 'ok');
-  };
+  useEffect(() => {
+    if (docs.length > 0 && !docs.some((d) => d.id === selectedDocId)) {
+      setSelectedDocId(docs[0].id);
+      setSelectedFieldId(docs[0].extracted_fields?.[0]?.id || '');
+    } else if (docs.length === 0) {
+      setSelectedDocId('');
+      setSelectedFieldId('');
+    }
+  }, [docs, selectedDocId]);
+
+  const activeDoc = useMemo(
+    () => docs.find((d) => d.id === selectedDocId) || docs[0] || null,
+    [docs, selectedDocId]
+  );
+
+  const blobUrl = activeDoc ? getUploadedDocUrl(activeDoc.id) : null;
+
+  const filteredFields = useMemo(() => {
+    const raw = activeDoc?.extracted_fields || [];
+    const q = fieldQuery.trim().toLowerCase();
+    if (!q) return raw;
+    return raw.filter(
+      (f) =>
+        f.label.toLowerCase().includes(q) ||
+        String(f.normalized_value || f.original_text || '')
+          .toLowerCase()
+          .includes(q)
+    );
+  }, [activeDoc, fieldQuery]);
+
+  const caseDiscrepancies = activeCase?.discrepancies || [];
+  const needsManualVerification = caseDiscrepancies.length > 0;
+
+  // Clean zero-demo empty state when no Karnataka documents have been uploaded yet
+  if (!activeCase || docs.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto py-12 space-y-6">
+        <div className="rounded-3xl bg-white border border-slate-200 p-8 md:p-10 shadow-xs text-center space-y-5">
+          <div className="mx-auto h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+            <FileText className="w-7 h-7" />
+          </div>
+          <div className="space-y-2 max-w-xl mx-auto">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              OCR &amp; Evidence Verification Studio
+            </p>
+            <h1 className="text-2xl font-extrabold text-slate-900">
+              No Land Documents Uploaded Yet
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Upload your Karnataka revenue PDFs (Form 16 RTC / Pahani, Form 12 Mutation Register, Kaveri Form 15 EC, Death Certificate, or Partition Sketch) to inspect live PDF scans alongside extracted fields, OCR confidence scores, and Manual Advocate Verification controls.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <label className="inline-flex items-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 text-sm font-bold shadow-sm transition cursor-pointer">
+              <Upload className="w-4 h-4" />
+              <span>Upload Karnataka PDFs Now</span>
+              <input
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                className="hidden"
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  if (files.length) void uploadDocumentsBatch(files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3 text-sm font-bold transition cursor-pointer"
+            >
+              <span>Go to Step 1 Intake</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Bar with Document and Model Status */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 bg-stone-900 text-stone-100 rounded-2xl border border-stone-800 shadow-lg">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-emerald-950 border border-emerald-800 text-emerald-400">
+    <div className="space-y-5 pb-14">
+      {/* TOP WORKSPACE BAR */}
+      <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 ${
+              needsManualVerification
+                ? 'bg-red-50 border border-red-200 text-red-700'
+                : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+            }`}
+          >
             <FileText className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-sm text-white">BHOOMI-DOC-001_RTC_Form16.pdf</span>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-900/60 border border-emerald-700 text-emerald-300">
-                Processed
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base font-extrabold text-slate-900 truncate">
+                OCR &amp; Evidence Studio — Survey {activeCase.survey_number} ({activeCase.village})
+              </h1>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                  needsManualVerification
+                    ? 'bg-red-100 text-red-800'
+                    : 'bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                {needsManualVerification
+                  ? `MANUAL VERIFICATION (${caseDiscrepancies.length} BLOCKERS)`
+                  : 'CLEAR TITLE (0 BLOCKERS)'}
               </span>
             </div>
-            <p className="text-[11px] text-stone-400 mt-0.5">
-              Case: {activeCase?.case_name || 'Ramanagara 84/1'} · Uploaded May 14, 2026 · SHA-256: e8b9...f21a
+            <p className="text-xs text-slate-500 mt-0.5">
+              {activeCase.taluk} Taluk · {activeCase.district} District · {docs.length} uploaded document(s) · Engine: BhoomiPercept Live Parser
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-800 rounded-xl text-xs text-stone-300 border border-stone-700">
-            <Cpu className="w-3.5 h-3.5 text-emerald-400" />
-            <span>AI Model: </span>
-            <span className="font-semibold text-white">BhoomiPercept v3.0</span>
-          </div>
-
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <label className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3.5 py-2 text-xs font-bold transition cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            <span>+ Add Document</span>
+            <input
+              type="file"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.webp"
+              className="hidden"
+              onChange={(e) => {
+                const files = e.target.files ? Array.from(e.target.files) : [];
+                if (files.length) void uploadDocumentsBatch(files);
+                e.target.value = '';
+              }}
+            />
+          </label>
           <button
+            type="button"
             onClick={() => downloadReadinessPdf()}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-800 hover:bg-stone-700 rounded-xl text-xs text-stone-200 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-black text-white px-3.5 py-2 text-xs font-bold transition cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export</span>
+            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Export Dossier</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void clearAllCases();
+              navigate('/');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-red-50 border border-slate-200 hover:border-red-200 px-3 py-2 text-xs font-bold text-slate-700 hover:text-red-700 transition cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Clear All</span>
           </button>
         </div>
       </div>
 
-      {/* Main Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Pane: Original Document View with Bounding Boxes (Image 3 & Image 5) */}
-        <div className="lg:col-span-6 bg-stone-900 rounded-2xl border border-stone-800 p-4 shadow-sm flex flex-col">
-          {/* Document Controls */}
-          <div className="flex items-center justify-between pb-3 border-b border-stone-800 text-xs text-stone-400 mb-3">
-            <div className="flex items-center gap-2">
-              <span>Page 1 of 1</span>
-              <span className="text-stone-600">|</span>
-              <span>{zoom}%</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setZoom((z) => Math.min(z + 15, 160))}
-                className="p-1.5 hover:bg-stone-800 rounded text-stone-300"
-                title="Zoom In"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setZoom((z) => Math.max(z - 15, 75))}
-                className="p-1.5 hover:bg-stone-800 rounded text-stone-300"
-                title="Zoom Out"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* Interactive Document Sheet Canvas */}
-          <div className="relative w-full aspect-[3/4] bg-stone-950 rounded-xl border border-stone-800 overflow-hidden flex items-center justify-center p-4">
-            <div
-              className="relative w-full h-full bg-[#fdfdfc] text-stone-900 rounded shadow-2xl p-6 text-[10px] select-none transition-transform duration-200"
-              style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
+      {/* DOCUMENT TABS STRIP */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {docs.map((doc) => {
+          const isSelected = doc.id === activeDoc?.id;
+          const pct = Math.round((doc.ocr_quality_score || 0.95) * 100);
+          const lowConf = pct < 85;
+          return (
+            <button
+              key={doc.id}
+              type="button"
+              onClick={() => {
+                setSelectedDocId(doc.id);
+                setSelectedFieldId(doc.extracted_fields?.[0]?.id || '');
+              }}
+              className={`shrink-0 rounded-2xl border px-4 py-2.5 text-left transition cursor-pointer flex items-center gap-3 ${
+                isSelected
+                  ? 'bg-emerald-950 text-white border-emerald-950 shadow-sm'
+                  : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-400'
+              }`}
             >
-              {/* Document Header */}
-              <div className="text-center font-bold border-b border-stone-300 pb-2 mb-3">
-                <p className="text-xs uppercase tracking-wider text-emerald-950">ಕರ್ನಾಟಕ ಸರ್ಕಾರ - ಕಂದಾಯ ಇಲಾಖೆ</p>
-                <p className="text-[11px] font-semibold text-stone-700">
-                  RECORD OF RIGHTS, TENANCY AND CROPS (RTC) - FORM NO. 16
+              <div>
+                <p className="text-xs font-bold max-w-[230px] truncate">{doc.filename}</p>
+                <p className={`text-[11px] mt-0.5 ${isSelected ? 'text-emerald-200' : 'text-slate-500'}`}>
+                  {doc.doc_type} · {doc.file_size_kb} KB
                 </p>
               </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                  lowConf
+                    ? 'bg-amber-400 text-slate-950'
+                    : isSelected
+                      ? 'bg-emerald-500/25 text-emerald-300'
+                      : 'bg-emerald-50 text-emerald-700'
+                }`}
+              >
+                {pct}% {lowConf ? '· REVIEW' : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-              {/* Bounding Box Highlights rendered over document */}
-              {extractedFields.map((field) => {
-                const isSelected = selectedFieldId === field.id;
-                return (
-                  <div
-                    key={field.id}
-                    onClick={() => setSelectedFieldId(field.id)}
-                    className={`absolute cursor-pointer rounded transition-all duration-150 ${
-                      isSelected
-                        ? 'border-2 border-emerald-500 bg-emerald-500/25 ring-2 ring-emerald-400/50'
-                        : 'border border-sky-500/60 bg-sky-500/10 hover:bg-sky-500/20'
-                    }`}
-                    style={{
-                      left: `${field.bbox.x}px`,
-                      top: `${field.bbox.y}px`,
-                      width: `${field.bbox.w}px`,
-                      height: `${field.bbox.h}px`,
-                    }}
-                  >
-                    <span
-                      className={`absolute -top-3.5 left-0 px-1 py-0.2 rounded text-[7px] font-bold text-white uppercase ${
-                        isSelected ? 'bg-emerald-600' : 'bg-sky-700'
-                      }`}
-                    >
-                      {field.label} ({field.confidence}%)
-                    </span>
-                  </div>
-                );
-              })}
-
-              {/* Underlying Sample Record text */}
-              <div className="space-y-4 text-stone-800 mt-2">
-                <div className="flex justify-between border-b border-stone-200 pb-1">
-                  <span>Village: Ramanagara Rural</span>
-                  <span>Hobli: Kasaba</span>
-                  <span>Taluk: Ramanagara</span>
-                </div>
-                <div className="space-y-2">
-                  <p>
-                    <strong className="text-stone-900">Survey No:</strong> 84 / Hissa: 1
-                  </p>
-                  <p>
-                    <strong className="text-stone-900">Total Extent:</strong> 4 Acres 12 Guntas
-                  </p>
-                  <p>
-                    <strong className="text-stone-900">Recorded Khatedar:</strong> Basavaraju S/o Late Nanjegowda
-                  </p>
-                  <p>
-                    <strong className="text-stone-900">Mutation Order:</strong> MR-2018-091 dated 14/06/2018
-                  </p>
-                  <p className="text-amber-800 font-medium">
-                    <strong className="text-stone-900">Column 11 (Liabilities):</strong> Mortgage MRT-2020-002 Canara
-                    Bank (Active Charge)
-                  </p>
-                </div>
-              </div>
+      {/* MAIN SPLIT WORKSPACE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* LEFT 7 COLS: LIVE UPLOADED DOCUMENT VIEWER */}
+        <div className="lg:col-span-7 rounded-3xl bg-white border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex rounded-xl bg-slate-200/80 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setViewMode('pdf')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
+                  viewMode === 'pdf' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>Original Uploaded Document</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('boxes')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition cursor-pointer ${
+                  viewMode === 'boxes' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>OCR Regions &amp; Confidence</span>
+              </button>
             </div>
+
+            {viewMode === 'boxes' && (
+              <div className="flex items-center gap-1 text-xs font-bold text-slate-600">
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.max(80, z - 10))}
+                  className="p-1.5 rounded-lg hover:bg-slate-200 cursor-pointer"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="w-10 text-center">{zoom}%</span>
+                <button
+                  type="button"
+                  onClick={() => setZoom((z) => Math.min(130, z + 10))}
+                  className="p-1.5 rounded-lg hover:bg-slate-200 cursor-pointer"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Color Bounding Box Legend (Image 3) */}
-          <div className="flex items-center gap-2 mt-3 pt-3 border-t border-stone-800 text-[10px] text-stone-400">
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded bg-red-500" /> Header
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded bg-sky-400" /> Extent
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded bg-lime-400" /> Owner Text
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2 h-2 rounded bg-amber-400" /> Mortgage Charge
-            </span>
+          {activeDoc?.quality_warning && (
+            <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-950 flex items-center gap-2 font-medium">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{activeDoc.quality_warning}</span>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-[580px] bg-slate-100 relative overflow-auto">
+            {viewMode === 'pdf' && blobUrl ? (
+              activeDoc?.mime_type?.startsWith('image/') ? (
+                <div className="p-4 flex items-center justify-center">
+                  <img
+                    src={blobUrl}
+                    alt={activeDoc.filename}
+                    className="max-w-full rounded-xl shadow-md border border-slate-200"
+                  />
+                </div>
+              ) : (
+                <iframe
+                  title={activeDoc?.filename || 'Uploaded Document'}
+                  src={`${blobUrl}#toolbar=1&navpanes=0`}
+                  className="w-full h-[640px] border-0 bg-white"
+                />
+              )
+            ) : (
+              /* Structured OCR Region Canvas */
+              <div className="p-5 flex justify-center">
+                <div
+                  className="w-full max-w-2xl bg-white rounded-2xl border border-slate-300 shadow-md p-6 space-y-4 transition-transform"
+                  style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
+                >
+                  <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                        Karnataka Revenue OCR Layout — {activeDoc?.doc_type}
+                      </p>
+                      <p className="text-sm font-extrabold text-slate-900">{activeDoc?.filename}</p>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                      <Cpu className="w-3.5 h-3.5 text-emerald-600" />
+                      {Math.round((activeDoc?.ocr_quality_score || 0.95) * 100)}% Avg OCR
+                    </span>
+                  </div>
+
+                  <div className="space-y-3">
+                    {(activeDoc?.extracted_fields || []).map((f, fIdx) => {
+                      const fid = f.id || `${f.field_name}-${fIdx}`;
+                      const isSel = fid === selectedFieldId;
+                      const ov = localOverrides[fid];
+                      const val = ov?.value ?? f.normalized_value ?? f.original_text;
+                      const pct = Math.round((f.confidence || 0.95) * 100);
+                      const isFlagged = f.verification_status === 'flagged' && !ov?.verified;
+                      return (
+                        <div
+                          key={fid}
+                          onClick={() => setSelectedFieldId(fid)}
+                          className={`rounded-xl p-3 border-2 cursor-pointer transition ${
+                            isSel
+                              ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-200'
+                              : isFlagged
+                                ? 'border-amber-400 bg-amber-50/50 hover:border-amber-500'
+                                : 'border-sky-300/80 bg-sky-50/30 hover:border-sky-500'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-bold mb-1">
+                            <span className="uppercase tracking-wide text-slate-700">{f.label}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full ${
+                                isFlagged
+                                  ? 'bg-amber-200 text-amber-950'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {pct}% · Page {f.page}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 break-words">{String(val)}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right Pane: Extracted Data, Anomaly Detection & Timeline (Image 5) */}
-        <div className="lg:col-span-6 space-y-5">
-          {/* Extracted Fields Table with Confidence Pills */}
-          <div className="bg-stone-900 rounded-2xl border border-stone-800 p-5 shadow-sm text-stone-100">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-white">Extracted Data</h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 border border-emerald-800 text-emerald-400 font-semibold">
-                  7 fields
-                </span>
-              </div>
-              <span className="text-xs text-stone-400">Confidence Sort</span>
-            </div>
-
-            <div className="space-y-2">
-              {extractedFields.map((field) => {
-                const isSelected = selectedFieldId === field.id;
-                return (
-                  <div
-                    key={field.id}
-                    onClick={() => setSelectedFieldId(field.id)}
-                    className={`flex items-center justify-between p-3 rounded-xl cursor-pointer transition border ${
-                      isSelected
-                        ? 'bg-emerald-950/40 border-emerald-600/60'
-                        : 'bg-stone-800/60 border-stone-800 hover:bg-stone-800'
-                    }`}
-                  >
-                    <div>
-                      <span className="text-xs text-stone-400 block">{field.label}</span>
-                      <span className="text-xs font-semibold text-stone-100">{field.value}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-stone-900 text-emerald-400 border border-emerald-900/60">
-                        {field.confidence}%
-                      </span>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Anomaly Detection Card (Image 5) */}
-          <div className="bg-stone-900 rounded-2xl border border-amber-900/40 p-5 shadow-sm bg-gradient-to-r from-amber-950/20 to-transparent">
-            <div className="flex items-start justify-between">
-              <div className="flex items-start gap-3">
-                <div className="p-2 rounded-xl bg-amber-950/80 border border-amber-800 text-amber-400 mt-0.5">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-                      Anomaly Detection
-                    </span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950 border border-amber-800 text-amber-300 font-bold">
-                      1 Flag
-                    </span>
-                  </div>
-                  <p className="text-xs font-semibold text-stone-200 mt-1">
-                    Charge MRT-2020-002: Outstanding encumbrance of ₹4,50,000 recorded in Column 11 without valid discharge deed.
-                  </p>
-                  <p className="text-[11px] text-stone-400 mt-1">
-                    Rule R8: Mortgage Charge Cleared check raised an unresolved blocking issue for institutional lending.
-                  </p>
-                </div>
-              </div>
-              <button className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-stone-950 font-bold text-xs transition">
-                Review Issue
-              </button>
-            </div>
-          </div>
-
-          {/* Validation Checks Donut & Timeline Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Validation Checks Donut */}
-            <div className="bg-stone-900 rounded-2xl border border-stone-800 p-4 text-stone-100 flex flex-col justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-2">Validation Checks</h4>
-              <div className="flex items-center justify-center py-2">
-                <div className="relative w-24 h-24 flex items-center justify-center">
-                  <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                    <circle cx="50" cy="50" r="38" stroke="#292524" strokeWidth="10" fill="transparent" />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="38"
-                      stroke="#10b981"
-                      strokeWidth="10"
-                      strokeDasharray="238.7"
-                      strokeDashoffset="26.5"
-                      strokeLinecap="round"
-                      fill="transparent"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-base font-bold text-white">8/9</span>
-                    <span className="text-[8px] text-emerald-400 uppercase font-semibold">Passed</span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex justify-between text-[11px] pt-2 border-t border-stone-800">
-                <span className="text-emerald-400 font-semibold">8 Passed</span>
-                <span className="text-amber-400 font-semibold">1 Warning</span>
-              </div>
-            </div>
-
-            {/* Activity Timeline */}
-            <div className="bg-stone-900 rounded-2xl border border-stone-800 p-4 text-stone-100">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-400 mb-3">Activity Timeline</h4>
-              <div className="space-y-2 text-[11px]">
-                <div className="flex items-center gap-2 text-stone-300">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span>Document Uploaded</span>
-                  <span className="text-stone-500 ml-auto">09:14 AM</span>
-                </div>
-                <div className="flex items-center gap-2 text-stone-300">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span>Data Extracted (BhoomiPercept)</span>
-                  <span className="text-stone-500 ml-auto">09:14 AM</span>
-                </div>
-                <div className="flex items-center gap-2 text-stone-300">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400" />
-                  <span>Validation Checks (16 Rules)</span>
-                  <span className="text-stone-500 ml-auto">09:15 AM</span>
-                </div>
-                <div className="flex items-center gap-2 text-stone-300">
-                  <div className="w-2 h-2 rounded-full bg-amber-400" />
-                  <span>Anomaly Detected (R8 Mortgage)</span>
-                  <span className="text-stone-500 ml-auto">09:15 AM</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Reviewer Action Bar */}
-          <div className="bg-stone-900 rounded-2xl border border-stone-800 p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full border-2 border-emerald-500 flex items-center justify-center font-extrabold text-xs text-emerald-400">
-                98%
-              </div>
+        {/* RIGHT 5 COLS: STRUCTURED EXTRACTION + ADVOCATE MANUAL VERIFICATION */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Extracted Fields Inspector */}
+          <div className="rounded-3xl bg-white border border-slate-200 p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-bold text-white block">AI Confidence Score</span>
-                <span className="text-[10px] text-emerald-400">High Confidence Extraction</span>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Extracted Fields ({filteredFields.length})
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Click any field to inspect or apply an advocate correction
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full md:w-auto">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
                 type="text"
-                placeholder="Add reviewer notes..."
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-                className="bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:border-emerald-500 w-full md:w-48"
+                value={fieldQuery}
+                onChange={(e) => setFieldQuery(e.target.value)}
+                placeholder="Search extracted fields (Survey, Khatedar, Extent, Col 11)..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+              {filteredFields.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">No matching extracted fields in this document.</p>
+              ) : (
+                filteredFields.map((f, fIdx) => {
+                  const fid = f.id || `${f.field_name}-${fIdx}`;
+                  const ov = localOverrides[fid];
+                  const val = String(ov?.value ?? f.normalized_value ?? f.original_text ?? '');
+                  const pct = Math.round((f.confidence || 0.95) * 100);
+                  const isFlagged = f.verification_status === 'flagged' && !ov?.verified;
+                  const isEditing = editingFieldId === fid;
+                  return (
+                    <div
+                      key={fid}
+                      onClick={() => setSelectedFieldId(fid)}
+                      className={`rounded-2xl border p-3.5 transition ${
+                        selectedFieldId === fid
+                          ? 'border-emerald-500 bg-emerald-50/40'
+                          : isFlagged
+                            ? 'border-amber-200 bg-amber-50/40'
+                            : 'border-slate-200 bg-slate-50/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                          {f.label}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                              ov?.verified
+                                ? 'bg-emerald-600 text-white'
+                                : isFlagged
+                                  ? 'bg-amber-200 text-amber-950'
+                                  : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {ov?.verified ? 'Advocate Verified ✓' : isFlagged ? `${pct}% · Flagged` : `${pct}% OK`}
+                          </span>
+                          {!isEditing && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingFieldId(fid);
+                                setEditValue(val);
+                              }}
+                              className="p-1 text-slate-400 hover:text-emerald-700 cursor-pointer"
+                              title="Edit / Verify Field"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isEditing ? (
+                        <div className="mt-2 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="text"
+                            value={editValue}
+                            onChange={(e) => setEditValue(e.target.value)}
+                            className="flex-1 px-2.5 py-1.5 rounded-lg border border-emerald-500 text-xs font-bold text-slate-900 bg-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLocalOverrides((prev) => ({
+                                ...prev,
+                                [fid]: { value: editValue.trim() || val, verified: true },
+                              }));
+                              setEditingFieldId(null);
+                              showToast(`Advocate verified "${f.label}".`, 'ok');
+                            }}
+                            className="p-1.5 rounded-lg bg-emerald-700 text-white cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingFieldId(null)}
+                            className="p-1.5 rounded-lg bg-slate-200 text-slate-700 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-xs font-bold text-slate-900 mt-1 break-words">{val}</p>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* MANUAL VERIFICATION / ADVOCATE GATE PANEL */}
+          <div
+            className={`rounded-3xl border p-5 shadow-xs space-y-4 ${
+              needsManualVerification
+                ? 'bg-red-50/70 border-red-200'
+                : 'bg-emerald-50/70 border-emerald-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {needsManualVerification ? (
+                  <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                )}
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  {needsManualVerification
+                    ? `Manual Verification Queue (${caseDiscrepancies.length} Blockers)`
+                    : 'Clear Title — Ready for Advocate Attestation'}
+                </h2>
+              </div>
+            </div>
+
+            {needsManualVerification ? (
+              <div className="space-y-2.5 max-h-[240px] overflow-y-auto pr-1">
+                {caseDiscrepancies.map((d) => (
+                  <div key={d.id} className="rounded-2xl bg-white border border-red-200 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-red-800">
+                        {d.rule_id} · {d.rule_name}
+                      </span>
+                      <span className="rounded-full bg-amber-100 text-amber-900 px-2 py-0.5 text-[10px] font-bold uppercase">
+                        {d.review_status}
+                      </span>
+                    </div>
+                    <p className="text-slate-600 leading-relaxed">{d.explanation}</p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void reviewDiscrepancy(d.id, 'accepted', 'Confirmed blocker — held for Form 21 remediation.')}
+                        className="flex-1 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold text-[11px] cursor-pointer"
+                      >
+                        Confirm Hold
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void reviewDiscrepancy(d.id, 'resolved_with_evidence', 'Verified supporting deed uploaded by advocate.')}
+                        className="flex-1 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] cursor-pointer"
+                      >
+                        Mark Verified
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-emerald-950 leading-relaxed">
+                All deterministic Karnataka rules (`R1–R16`) passed across your uploaded Form 16 RTC, Form 12 Mutation Register, and Kaveri Form 15 EC with zero active encumbrances.
+              </p>
+            )}
+
+            <div className="space-y-2 pt-2 border-t border-slate-200/70">
+              <textarea
+                rows={2}
+                value={advocateNote}
+                onChange={(e) => setAdvocateNote(e.target.value)}
+                placeholder="Add panel advocate review note (logged to audit trail)..."
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
               />
               <button
-                onClick={handleApprove}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md transition whitespace-nowrap"
+                type="button"
+                onClick={() => {
+                  setAttested(true);
+                  showToast(
+                    needsManualVerification
+                      ? `Manual verification decision recorded for Survey ${activeCase.survey_number} (Ticket MV-${activeCase.case_id}).`
+                      : `Clear title attestation recorded for Survey ${activeCase.survey_number}.`,
+                    'ok'
+                  );
+                }}
+                className={`w-full py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
+                  attested
+                    ? 'bg-emerald-700 text-white'
+                    : needsManualVerification
+                      ? 'bg-slate-900 hover:bg-black text-white'
+                      : 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                }`}
               >
-                {isApproved ? 'Approved & Locked' : 'Approve & Export'}
+                <ShieldCheck className="w-4 h-4" />
+                <span>
+                  {attested
+                    ? 'Advocate Review Recorded ✓'
+                    : needsManualVerification
+                      ? 'Record Manual Verification Hold'
+                      : 'Sign Off & Attest Clear Record'}
+                </span>
               </button>
             </div>
           </div>

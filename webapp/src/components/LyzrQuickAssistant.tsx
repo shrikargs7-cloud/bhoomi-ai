@@ -74,7 +74,7 @@ export const LyzrQuickAssistant: React.FC<LyzrQuickAssistantProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          case_id: activeCase?.case_id || 'BHOOMI-DEMO-001',
+          case_id: activeCase?.case_id || '',
           query: trimmed,
           persona,
           language: targetLang,
@@ -95,13 +95,31 @@ export const LyzrQuickAssistant: React.FC<LyzrQuickAssistantProps> = ({
     }
   };
 
-  const speak = (text: string, langCode: string) => {
+  const speak = async (text: string, langCode: string) => {
+    const cleaned = text.replace(/[#*`>-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 750);
+    if (!cleaned) return;
+    try {
+      const res = await fetch('/api/neural-tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleaned, lang: langCode, rate: 1.12 }),
+      });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        audio.onended = () => URL.revokeObjectURL(url);
+        await audio.play();
+        return;
+      }
+    } catch {
+      // fallback to browser speechSynthesis
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       showToast('Browser speech playback is unavailable.', 'warn');
       return;
     }
     window.speechSynthesis.cancel();
-    const cleaned = text.replace(/[#*`>-]/g, ' ').slice(0, 700);
     const utt = new SpeechSynthesisUtterance(cleaned);
     utt.lang = langCode === 'kn' ? 'kn-IN' : langCode === 'hi' ? 'hi-IN' : 'en-IN';
     window.speechSynthesis.speak(utt);

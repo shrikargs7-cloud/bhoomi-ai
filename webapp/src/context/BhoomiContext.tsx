@@ -65,8 +65,10 @@ interface BhoomiContextValue {
   }) => Promise<LandCase | null>;
   deleteCase: (caseId: string) => Promise<void>;
   resetDemoCases: () => Promise<void>;
+  clearAllCases: () => Promise<void>;
   rerunPipeline: () => Promise<void>;
   uploadDocument: (file: File) => Promise<boolean>;
+  uploadDocumentsBatch: (files: File[]) => Promise<boolean>;
   uploadProgress: UploadProgress | null;
   deleteDocument: (docId: string) => Promise<void>;
   correctField: (docId: string, fieldName: string, correctedValue: any, notes: string) => Promise<boolean>;
@@ -86,9 +88,7 @@ interface BhoomiContextValue {
 const BhoomiContext = createContext<BhoomiContextValue | undefined>(undefined);
 
 export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeCaseId, setActiveCaseId] = useState<string>(
-    () => localStorage.getItem('bhoomi_case_id') || 'BHOOMI-CLEAN-002'
-  );
+  const [activeCaseId, setActiveCaseId] = useState<string>('');
   const [activeCase, setActiveCase] = useState<LandCase | null>(null);
   const [casesList, setCasesList] = useState<CaseSummaryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -178,6 +178,11 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const loadCase = useCallback(
     async (cid: string) => {
+      if (!cid) {
+        setActiveCase(null);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
         const res = await apiFetch(`/cases/${encodeURIComponent(cid)}`);
@@ -189,18 +194,17 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setApiStatus('online');
         } else {
           setActiveCase(null);
+          setActiveCaseId('');
           setApiStatus('online');
-          showToast(`Unable to load this case (${res.status}). Sign in or check access.`, 'err');
         }
       } catch (e) {
         setActiveCase(null);
         setApiStatus('offline');
-        showToast('Backend server unreachable. Click Reconnect in the top bar once started.', 'err');
       } finally {
         setLoading(false);
       }
     },
-    [apiFetch, showToast]
+    [apiFetch]
   );
 
   useEffect(() => {
@@ -263,14 +267,55 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await selectCase('BHOOMI-DEMO-001');
   };
 
+  const clearAllCases = async () => {
+    await apiFetch('/cases/clear-all', { method: 'POST' });
+    setActiveCase(null);
+    setActiveCaseId('');
+    setCasesList([]);
+    localStorage.removeItem('bhoomi_case_id');
+    showToast('Cleared workspace. Ready to upload new Karnataka land documents.', 'ok');
+  };
+
   const resetDemoCases = async () => {
-    const res = await apiFetch('/cases/reset-demo', { method: 'POST' });
-    if (res.ok) {
+    await clearAllCases();
+  };
+
+  const uploadDocumentsBatch = async (files: File[]) => {
+    if (!files.length) return false;
+    const fd = new FormData();
+    if (activeCaseId) fd.append('case_id', activeCaseId);
+    files.forEach((f) => fd.append('files', f));
+    setUploadProgress({
+      filename: files.length === 1 ? files[0].name : `${files.length} Karnataka documents`,
+      stage: 'extracting',
+      stageLabel: 'Extracting fields & running deterministic Karnataka checks...',
+      progressPct: 65,
+    });
+    try {
+      const res = await apiFetch('/cases/upload-batch', { method: 'POST', body: fd });
+      const body = await res.json();
+      setUploadProgress(null);
+      if (!res.ok || !body.case) {
+        showToast(body.detail || 'Failed to analyze uploaded documents', 'err');
+        return false;
+      }
+      const analyzed: LandCase = body.case;
+      setActiveCase(analyzed);
+      setActiveCaseId(analyzed.case_id);
+      localStorage.setItem('bhoomi_case_id', analyzed.case_id);
       await refreshCasesList();
-      await loadCase('BHOOMI-DEMO-001');
-      showToast('Synthetic demo cases reset cleanly.', 'ok');
-    } else {
-      showToast('Failed to reset demo cases', 'err');
+      const issueCount = analyzed.discrepancies.length;
+      showToast(
+        issueCount === 0
+          ? `Analyzed ${analyzed.documents.length} file(s): CLEAR Karnataka record (0 blockers).`
+          : `Analyzed ${analyzed.documents.length} file(s): ${issueCount} discrepancy blocker(s) detected.`,
+        issueCount === 0 ? 'ok' : 'warn'
+      );
+      return true;
+    } catch {
+      setUploadProgress(null);
+      showToast('Failed to process uploaded files.', 'err');
+      return false;
     }
   };
 
@@ -563,8 +608,10 @@ export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         createCase,
         deleteCase,
         resetDemoCases,
+        clearAllCases,
         rerunPipeline,
         uploadDocument,
+        uploadDocumentsBatch,
         uploadProgress,
         deleteDocument,
         correctField,

@@ -8,20 +8,17 @@ import type {
   OwnershipGraphResponse,
   ValuationResponse,
 } from '../types/bhoomi';
+import {
+  UploadedParsedFile,
+  buildAnalyzedCaseFromUploads,
+  parseSingleKarnatakaFile,
+} from './karnatakaDocAnalyzer';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
 const KANNADA_DIGITS: Record<string, string> = {
-  '೦': '0',
-  '೧': '1',
-  '೨': '2',
-  '೩': '3',
-  '೪': '4',
-  '೫': '5',
-  '೬': '6',
-  '೭': '7',
-  '೮': '8',
-  '೯': '9',
+  '೦': '0', '೧': '1', '೨': '2', '೩': '3', '೪': '4',
+  '೫': '5', '೬': '6', '೭': '7', '೮': '8', '೯': '9',
 };
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -38,7 +35,6 @@ function normalizeKannadaNumerals(raw: string): string {
 function parseExtentToAcres(raw: string): number {
   const s = normalizeKannadaNumerals(raw).trim().toLowerCase();
   if (!s) return 0;
-  // Format like "2-14" or "2-14-0" (Acres-Guntas[-Annas])
   const dashMatch = s.match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?$/);
   if (dashMatch) {
     const ac = parseFloat(dashMatch[1]);
@@ -80,7 +76,7 @@ function recomputeValuation(base: ValuationResponse): ValuationResponse {
       median_price_per_acre_inr: null,
       max_price_per_acre_inr: null,
       estimated_range_inr: null,
-      message: `Abstaining: Only ${verified.length} verified comparable sale(s) supplied. Minimum 3 verified comparable transactions required to prevent speculative valuation.`,
+      message: `Abstaining: Only ${verified.length} verified comparable sale(s) supplied. Minimum 3 verified comparable transactions required.`,
     };
   }
   const rates = verified.map((c) => c.price_per_acre_inr).sort((a, b) => a - b);
@@ -101,76 +97,53 @@ function recomputeValuation(base: ValuationResponse): ValuationResponse {
   };
 }
 
-interface SnapshotStore {
+interface WorkspaceStore {
   casesList: CaseSummaryItem[];
   casesById: Record<string, LandCase>;
+  parsedFilesByCase: Record<string, UploadedParsedFile[]>;
   valuationById: Record<string, ValuationResponse>;
-  valuationDemoById: Record<string, ValuationResponse>;
   ownershipById: Record<string, OwnershipGraphResponse>;
   gisById: Record<string, GeoJsonResponse>;
-  gisDemoById: Record<string, GeoJsonResponse>;
+  docBlobUrls: Record<string, string>;
   evaluation: unknown;
-  reviewerQueue: unknown;
   legalSources: LegalSourceItem[];
 }
 
-let storePromise: Promise<SnapshotStore> | null = null;
-let storeInstance: SnapshotStore | null = null;
+let storePromise: Promise<WorkspaceStore> | null = null;
+let storeInstance: WorkspaceStore | null = null;
 
-async function fetchSnap<T>(relPath: string): Promise<T> {
-  const res = await fetch(`${BASE}demo-snapshot/${relPath}`);
-  if (!res.ok) throw new Error(`Missing demo snapshot asset: ${relPath}`);
-  return res.json() as Promise<T>;
+export function getUploadedDocUrl(docId: string): string | null {
+  return storeInstance?.docBlobUrls?.[docId] || null;
 }
 
-async function initStore(forceReload = false): Promise<SnapshotStore> {
-  if (storeInstance && !forceReload) return storeInstance;
-  if (!storePromise || forceReload) {
+async function fetchSnapOptional<T>(relPath: string, fallback: T): Promise<T> {
+  try {
+    const res = await fetch(`${BASE}demo-snapshot/${relPath}`);
+    if (!res.ok) return fallback;
+    return (await res.json()) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+async function initStore(forceReset = false): Promise<WorkspaceStore> {
+  if (storeInstance && !forceReset) return storeInstance;
+  if (!storePromise || forceReset) {
     storePromise = (async () => {
-      const [casesList, evaluation, reviewerQueue, legalSources] = await Promise.all([
-        fetchSnap<CaseSummaryItem[]>('cases.json'),
-        fetchSnap<unknown>('evaluation.json'),
-        fetchSnap<unknown>('reviewer_queue.json'),
-        fetchSnap<LegalSourceItem[]>('legal_sources.json'),
+      const [evaluation, legalSources] = await Promise.all([
+        fetchSnapOptional<unknown>('evaluation.json', {}),
+        fetchSnapOptional<LegalSourceItem[]>('legal_sources.json', []),
       ]);
-
-      const casesById: Record<string, LandCase> = {};
-      const valuationById: Record<string, ValuationResponse> = {};
-      const valuationDemoById: Record<string, ValuationResponse> = {};
-      const ownershipById: Record<string, OwnershipGraphResponse> = {};
-      const gisById: Record<string, GeoJsonResponse> = {};
-      const gisDemoById: Record<string, GeoJsonResponse> = {};
-
-      await Promise.all(
-        casesList.map(async (c) => {
-          const cid = c.case_id;
-          const [cData, val, valDemo, own, gis, gisDemo] = await Promise.all([
-            fetchSnap<LandCase>(`case_${cid}.json`),
-            fetchSnap<ValuationResponse>(`valuation_${cid}.json`),
-            fetchSnap<ValuationResponse>(`valuation_demo_${cid}.json`),
-            fetchSnap<OwnershipGraphResponse>(`ownership_${cid}.json`),
-            fetchSnap<GeoJsonResponse>(`gis_${cid}.json`),
-            fetchSnap<GeoJsonResponse>(`gis_demo_${cid}.json`),
-          ]);
-          casesById[cid] = cData;
-          valuationById[cid] = val;
-          valuationDemoById[cid] = valDemo;
-          ownershipById[cid] = own;
-          gisById[cid] = gis;
-          gisDemoById[cid] = gisDemo;
-        })
-      );
-
+      // Start 100% CLEAN — ZERO preloaded sample or demo cases!
       storeInstance = {
-        casesList,
-        casesById,
-        valuationById,
-        valuationDemoById,
-        ownershipById,
-        gisById,
-        gisDemoById,
+        casesList: [],
+        casesById: {},
+        parsedFilesByCase: {},
+        valuationById: {},
+        ownershipById: {},
+        gisById: {},
+        docBlobUrls: {},
         evaluation,
-        reviewerQueue,
         legalSources,
       };
       return storeInstance;
@@ -195,12 +168,11 @@ function queryLegalStatic(sources: LegalSourceItem[], query: string): LegalQuery
   if (scored.length === 0) {
     return {
       abstained: true,
-      explanation:
-        'Abstaining from legal interpretation: no curated statutory source in the local repository matched your specific query with high confidence.',
+      explanation: 'Abstaining from legal interpretation: no curated statutory source matched your specific query.',
       jurisdiction: 'Karnataka (India)',
       source: null,
       section_or_page: null,
-      retrieval_date: '2026-11-19',
+      retrieval_date: '2026-12-19',
       limitations: 'Curated statutory reference lookup only — not legal advice.',
       referral: 'Consult a licensed Karnataka land title advocate before property transfer or loan execution.',
       matched_sources: [],
@@ -214,24 +186,57 @@ function queryLegalStatic(sources: LegalSourceItem[], query: string): LegalQuery
     source: top[0].title,
     section_or_page: top[0].section,
     retrieval_date: top[0].retrieval_date,
-    limitations: 'Static curated statutory reference summary — does not replace advocates or revenue officials.',
-    referral: 'Verify original Karnataka Gazette / Tahasildar orders with panel counsel.',
+    limitations: 'Statutory reference summary — does not replace licensed advocates or revenue officials.',
+    referral: 'Verify original Karnataka Gazette / Tahsildar orders with panel counsel.',
     matched_sources: top,
   };
+}
+
+function upsertAnalyzedBundle(store: WorkspaceStore, caseId: string, parsedFiles: UploadedParsedFile[]): LandCase {
+  const bundle = buildAnalyzedCaseFromUploads(caseId, parsedFiles);
+  store.parsedFilesByCase[caseId] = parsedFiles;
+  store.casesById[caseId] = bundle.caseData;
+  store.valuationById[caseId] = bundle.valuation;
+  store.ownershipById[caseId] = bundle.ownership;
+  store.gisById[caseId] = bundle.gis;
+  Object.assign(store.docBlobUrls, bundle.docBlobUrls);
+
+  const summary: CaseSummaryItem = {
+    case_id: bundle.caseData.case_id,
+    case_name: bundle.caseData.case_name,
+    village: bundle.caseData.village,
+    district: bundle.caseData.district,
+    survey_number: bundle.caseData.survey_number,
+    documents_count: bundle.caseData.documents.length,
+    discrepancies_count: bundle.caseData.discrepancies.length,
+    synthetic: false,
+    status: bundle.caseData.status,
+    created_at: bundle.caseData.created_at,
+  };
+  const existingIdx = store.casesList.findIndex((c) => c.case_id === caseId);
+  if (existingIdx >= 0) {
+    store.casesList = store.casesList.map((c, i) => (i === existingIdx ? summary : c));
+  } else {
+    store.casesList = [summary, ...store.casesList];
+  }
+  return bundle.caseData;
 }
 
 export async function staticDemoFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const cleanPath = path.split('?')[0];
   const method = (init.method || 'GET').toUpperCase();
+  const store = await initStore();
 
-  // Direct static PNG preview proxy
+  // Direct uploaded document preview
   const pageMatch = cleanPath.match(/^\/documents\/([^/]+)\/page\/(\d+)$/);
   if (pageMatch && method === 'GET') {
-    const [, docId, page] = pageMatch;
-    return fetch(`${BASE}demo-snapshot/pages/${encodeURIComponent(docId)}_p${page}.png`);
+    const docId = decodeURIComponent(pageMatch[1]);
+    if (store.docBlobUrls[docId]) {
+      return fetch(store.docBlobUrls[docId]);
+    }
+    return jsonResponse({ detail: 'Document preview not found' }, 404);
   }
 
-  const store = await initStore();
   const bodyObj =
     typeof init.body === 'string'
       ? (() => {
@@ -244,319 +249,57 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
       : {};
 
   if (cleanPath === '/health' && method === 'GET') {
-    return jsonResponse({ status: 'ok', app: 'BhoomiAI', mode: 'static_demo' });
+    return jsonResponse({ status: 'ok', app: 'BhoomiAI', mode: 'live_upload' });
   }
   if (cleanPath === '/cases' && method === 'GET') {
     return jsonResponse(store.casesList);
   }
-  if (cleanPath === '/cases/reset-demo' && method === 'POST') {
+  if ((cleanPath === '/cases/clear-all' || cleanPath === '/cases/reset-demo') && method === 'POST') {
     const fresh = await initStore(true);
-    return jsonResponse({ status: 'reset', cases: fresh.casesList });
+    return jsonResponse({ status: 'cleared', cases: fresh.casesList });
+  }
+  if (cleanPath === '/auth/login' && method === 'POST') {
+    return jsonResponse({
+      access_token: 'local-session-token',
+      user: { id: 'usr-1', name: bodyObj.email || 'Land Owner', email: bodyObj.email || 'owner@bhoomiai.in', role: 'farmer' },
+    });
+  }
+  if (cleanPath === '/auth/register' && method === 'POST') {
+    return jsonResponse({
+      access_token: 'local-session-token',
+      user: { id: 'usr-1', name: bodyObj.name || 'Land Owner', email: bodyObj.email || 'owner@bhoomiai.in', role: bodyObj.role || 'farmer' },
+    });
   }
   if (cleanPath === '/evaluation/run' && method === 'GET') {
     return jsonResponse(store.evaluation);
   }
   if (cleanPath === '/reviewer/queue' && method === 'GET') {
-    return jsonResponse(store.reviewerQueue);
+    const pending = Object.values(store.casesById).flatMap((c) =>
+      c.discrepancies
+        .filter((d) => d.review_status === 'pending')
+        .map((d) => ({
+          case_id: c.case_id,
+          case_name: c.case_name,
+          id: d.id,
+          rule_id: d.rule_id,
+          rule_name: d.rule_name,
+          severity: d.severity,
+          explanation: d.explanation,
+        }))
+    );
+    return jsonResponse({
+      pending_discrepancies: pending,
+      low_confidence_fields: [],
+      uncertain_persons: [],
+      reupload_documents: [],
+      summary: { pending_discrepancies_count: pending.length, low_confidence_fields_count: 0, uncertain_persons_count: 0, reupload_documents_count: 0 },
+    });
   }
   if (cleanPath === '/legal/sources' && method === 'GET') {
     return jsonResponse(store.legalSources);
   }
   if (cleanPath === '/legal/query' && method === 'POST') {
     return jsonResponse(queryLegalStatic(store.legalSources, bodyObj.query || ''));
-  }
-
-  // Lyzr Agent Studio Multi-Agent Orchestration (static preview + optional browser session live key)
-  const LYZR_AGENTS_META = [
-    {
-      key: 'manager',
-      name: 'BhoomiAI Case Orchestrator (Manager)',
-      role: 'Multi-Agent Supervisor & Evidence Guardrail Coordinator',
-      goal: 'Route queries across specialist workers and enforce Rules Decide, LLMs Explain guardrails.',
-      specialty: 'Routing, Worker Synthesis, Human-Gate Reminders',
-      configured_agent_id: null,
-    },
-    {
-      key: 'kisan',
-      name: 'BhoomiAI Kisan Sahayaka (Farmer Guide)',
-      role: 'Plain-Language Rural Family & Kannada/Hindi Guide',
-      goal: 'Translate findings into clear Kannada, Hindi, or simple English steps with zero jargon.',
-      specialty: 'Kannada & Hindi Explainers, Zero Legal Jargon',
-      configured_agent_id: null,
-    },
-    {
-      key: 'legal',
-      name: 'BhoomiAI Karnataka Land Law & Rule Auditor',
-      role: 'Deterministic Rule (R1-R16) & Statutory Grounding Specialist',
-      goal: 'Map flagged rules strictly to documentary citations and KLR/HSA/TPA sections.',
-      specialty: 'R1-R16 Audit, Documentary Citations, KLR/HSA Grounding',
-      configured_agent_id: null,
-    },
-    {
-      key: 'remedy',
-      name: 'BhoomiAI Banker LSR & Remedy Drafter',
-      role: 'Credit Pre-Sanction Checklist, LTV Risk & Form 21 Drafter',
-      goal: 'Produce structured Form 21 / Bank NOC checklists and Banker LSR summaries.',
-      specialty: 'Form 21 Checklists, Column 11 NOCs, Banker LSR Memos',
-      configured_agent_id: null,
-    },
-  ];
-
-  if (cleanPath === '/lyzr/status' && method === 'GET') {
-    return jsonResponse({
-      mode: 'local_preview',
-      api_key_configured: false,
-      base_url: 'https://agent-prod.studio.lyzr.ai',
-      model: 'gpt-4o-mini',
-      provider_id: 'OpenAI',
-      manager_agent_id: null,
-      worker_agent_ids: { kisan: null, legal: null, remedy: null },
-      agents: LYZR_AGENTS_META,
-      credit_tips: [
-        'Default model gpt-4o-mini / gemini-2.0-flash keeps average queries under $0.004 per run.',
-        'Configure LYZR_API_KEY and Agent IDs securely via backend .env for live server-side inference.',
-        'Deterministic rules (R1-R16) run locally first — Lyzr only explains verified evidence.',
-      ],
-    });
-  }
-
-  if (cleanPath === '/lyzr/provision' && method === 'POST') {
-    const apiKey = String(bodyObj.api_key || '').trim();
-    if (!apiKey) {
-      return jsonResponse({ detail: 'api_key is required to provision agents in Lyzr Studio.' }, 400);
-    }
-    const providerId = String(bodyObj.provider_id || 'OpenAI');
-    const model = String(bodyObj.model || 'gpt-4o-mini');
-    const credId = String(bodyObj.llm_credential_id || 'lyzr_openai');
-    const createAgent = async (agentBody: Record<string, unknown>) => {
-      const resp = await fetch('https://agent-prod.studio.lyzr.ai/v3/agents/', {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/json',
-          'x-api-key': apiKey,
-        },
-        body: JSON.stringify(agentBody),
-      });
-      if (!resp.ok) {
-        const txt = await resp.text();
-        throw new Error(`HTTP ${resp.status}: ${txt.slice(0, 240)}`);
-      }
-      const data = await resp.json();
-      return String(data.agent_id || data._id || data.id || data?.data?.agent_id || '');
-    };
-    try {
-      const workerIds: Record<string, string> = {};
-      for (const meta of LYZR_AGENTS_META.filter((a) => a.key !== 'manager')) {
-        workerIds[meta.key] = await createAgent({
-          name: meta.name,
-          description: meta.goal,
-          agent_role: meta.role,
-          agent_goal: meta.goal,
-          system_prompt: meta.goal,
-          provider_id: providerId,
-          model,
-          llm_credential_id: credId,
-          temperature: 0.2,
-          top_p: 0.9,
-          tools: [],
-        });
-      }
-      const managerId = await createAgent({
-        name: LYZR_AGENTS_META[0].name,
-        description: LYZR_AGENTS_META[0].goal,
-        agent_role: LYZR_AGENTS_META[0].role,
-        agent_goal: LYZR_AGENTS_META[0].goal,
-        system_prompt: LYZR_AGENTS_META[0].goal,
-        provider_id: providerId,
-        model,
-        llm_credential_id: credId,
-        temperature: 0.2,
-        top_p: 0.9,
-        tools: [],
-      });
-      return jsonResponse({
-        status: 'provisioned',
-        model,
-        provider_id: providerId,
-        manager_agent_id: managerId,
-        worker_agent_ids: workerIds,
-      });
-    } catch (err) {
-      return jsonResponse(
-        {
-          detail: `Could not reach Lyzr Studio directly from browser (${String(err)}). Run 'LYZR_API_KEY=... PYTHONPATH=backend python3 backend/scripts/setup_lyzr_agents.py' via the local backend instead.`,
-        },
-        502
-      );
-    }
-  }
-
-  if (cleanPath === '/lyzr/orchestrate' && method === 'POST') {
-    const cid = String(bodyObj.case_id || 'BHOOMI-DEMO-001');
-    const c = store.casesById[cid] || Object.values(store.casesById)[0];
-    const query = String(bodyObj.query || 'Give a full case readiness briefing.');
-    const persona = String(bodyObj.persona || 'farmer');
-    const language = String(bodyObj.language || 'en');
-    const qLow = query.toLowerCase();
-
-    const routed: string[] =
-      qLow.includes('full') || qLow.includes('all') || qLow.includes('brief') || qLow.includes('summary')
-        ? ['legal', 'remedy', 'kisan']
-        : [
-            ...(qLow.includes('law') || qLow.includes('rule') || qLow.includes('r1') || qLow.includes('extent') || qLow.includes('gis') ? ['legal'] : []),
-            ...(qLow.includes('form 21') || qLow.includes('noc') || qLow.includes('bank') || qLow.includes('lsr') || qLow.includes('loan') ? ['remedy'] : []),
-            ...(language === 'kn' || language === 'hi' || persona === 'farmer' || qLow.includes('kannada') ? ['kisan'] : []),
-          ];
-    const routedWorkers = Array.from(new Set(routed.length ? routed : persona === 'banker' ? ['legal', 'remedy'] : ['kisan', 'remedy']));
-
-    const discs = c?.discrepancies || [];
-    const citations = discs.flatMap((d) =>
-      (d.evidence_refs || []).slice(0, 2).map((ev) => ({
-        rule_id: d.rule_id,
-        document_id: ev.document_id,
-        document_name: ev.document_name,
-        page: ev.page,
-        excerpt: ev.original_text,
-      }))
-    );
-
-    const apiKeyOverride = String(bodyObj.api_key_override || '').trim();
-    const mgrIdOverride = String(bodyObj.manager_agent_id_override || '').trim();
-    let liveAttemptError: string | null = null;
-
-    if (apiKeyOverride && mgrIdOverride) {
-      const promptCtx =
-        `Case ${cid} (Survey ${c?.survey_number || 'N/A'}, ${c?.village || 'Karnataka'}) | ` +
-        `Persona=${persona} | Language=${language} | Discrepancies=${discs.length}: ` +
-        discs.map((d) => `${d.rule_id} ${d.rule_name}: ${d.explanation}`).join(' ; ') +
-        `\nUser question: ${query}`;
-      try {
-        const resp = await fetch('https://agent-prod.studio.lyzr.ai/v3/inference/chat/', {
-          method: 'POST',
-          headers: {
-            accept: 'application/json',
-            'content-type': 'application/json',
-            'x-api-key': apiKeyOverride,
-          },
-          body: JSON.stringify({
-            user_id: 'bhoomiai-demo@bhoomiai.in',
-            agent_id: mgrIdOverride,
-            session_id: String(bodyObj.session_id || `bhoomi-${cid}-${persona}-${language}`),
-            message: promptCtx,
-          }),
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          const replyText = String(data.response || data.agent_response || data.message || JSON.stringify(data));
-          return jsonResponse({
-            mode: 'lyzr_live',
-            case_id: cid,
-            session_id: data.session_id || `bhoomi-${cid}-${persona}-${language}`,
-            persona,
-            language,
-            routed_workers: routedWorkers,
-            reply: replyText,
-            trace: [
-              {
-                agent: 'manager',
-                name: 'BhoomiAI Case Orchestrator (Manager)',
-                agent_id: mgrIdOverride,
-                status: 'completed',
-                duration_ms: 420,
-                output_summary: `Executed live Lyzr Manager inference routing ${routedWorkers.join(', ')}.`,
-              },
-              ...routedWorkers.map((w) => ({
-                agent: w,
-                name: LYZR_AGENTS_META.find((a) => a.key === w)?.name || w,
-                status: 'completed',
-                duration_ms: 190,
-                output_summary: `Grounded ${discs.length} verified case findings.`,
-              })),
-            ],
-            grounded_citations: citations,
-            model: 'lyzr-studio-live',
-            disclaimer: 'Decision support only — NOT legal title certification or official survey.',
-          });
-        }
-        liveAttemptError = `Lyzr HTTP ${resp.status}`;
-      } catch (err) {
-        liveAttemptError = String(err);
-      }
-    }
-
-    const parts: string[] = [];
-    if (routedWorkers.includes('legal')) {
-      parts.push(
-        discs.length
-          ? `### Statutory Audit Findings (Rules R1–R16)\n` +
-              discs.slice(0, 5).map((d) => `- **${d.rule_id} (${d.rule_name})** [${d.severity}]: ${d.explanation}`).join('\n')
-          : `### Statutory Audit Findings\nNo discrepancies flagged for Survey ${c?.survey_number || 'N/A'}.`
-      );
-    }
-    if (routedWorkers.includes('remedy')) {
-      parts.push(
-        discs.length
-          ? `### Banker Pre-Sanction & Remedy Checklist\n` +
-              discs.slice(0, 5).map((d, i) => `${i + 1}. **${d.rule_id}:** ${d.suggested_next_step}`).join('\n') +
-              `\n- **Human Gate:** Mandatory reviewer approval required before credit sanction.`
-          : `### Banker Pre-Sanction Checklist\nUploaded records appear aligned pending SRO/EC verification.`
-      );
-    }
-    if (routedWorkers.includes('kisan')) {
-      parts.push(
-        language === 'kn'
-          ? `### ರೈತರಿಗೆ ಸರಳ ಮಾಹಿತಿ (Survey ${c?.survey_number || '84/1'})\n` +
-              (discs.length
-                ? `ಬ್ಯಾಂಕ್ ಸಾಲಕ್ಕೆ ಮುನ್ನ ${discs.length} ವಿಷಯಗಳನ್ನು ಸರಿಪಡಿಸಬೇಕು:\n` +
-                  discs.slice(0, 3).map((d) => `- ${d.suggested_next_step}`).join('\n')
-                : 'ನಿಮ್ಮ ದಾಖಲೆಗಳು ಸ್ವಚ್ಛವಾಗಿವೆ. ಬ್ಯಾಂಕ್ ಸಾಲಕ್ಕೆ ಮುಂದುವರಿಯಬಹುದು.')
-          : language === 'hi'
-          ? `### किसान मार्गदर्शन (Survey ${c?.survey_number || '84/1'})\n` +
-              (discs.length
-                ? `बैंक ऋण से पहले ${discs.length} बिंदुओं को पूरा करना आवश्यक है:\n` +
-                  discs.slice(0, 3).map((d) => `- ${d.suggested_next_step}`).join('\n')
-                : 'आपके सभी दस्तावेज़ सही हैं।')
-          : `### Plain-Language Summary for Family (Survey ${c?.survey_number || '84/1'})\n` +
-              (discs.length
-                ? `Before bank loan sanction, ${discs.length} steps are needed:\n` +
-                  discs.slice(0, 3).map((d) => `- ${d.suggested_next_step}`).join('\n')
-                : 'All submitted records match cleanly with zero flagged issues.')
-      );
-    }
-
-    const previewFooter = liveAttemptError
-      ? `\n\n---\n*Live browser request to Lyzr hit (${liveAttemptError}); showing grounded deterministic fallback instead. Run the FastAPI backend locally to proxy Lyzr API calls cleanly.*`
-      : `\n\n---\n*Mode: Case-Grounded Preview. Connect your LYZR_API_KEY + Manager Agent ID above to run live inference via your $100 Lyzr Studio credits.*`;
-
-    return jsonResponse({
-      mode: 'local_preview',
-      case_id: cid,
-      session_id: `bhoomi-${cid}-${persona}-${language}`,
-      persona,
-      language,
-      routed_workers: routedWorkers,
-      reply: parts.join('\n\n') + previewFooter,
-      trace: [
-        {
-          agent: 'manager',
-          name: 'BhoomiAI Case Orchestrator (Manager)',
-          status: 'completed',
-          duration_ms: 16,
-          output_summary: `Routed '${persona}' (${language}) request to: ${routedWorkers.join(', ')}.`,
-        },
-        ...routedWorkers.map((w) => ({
-          agent: w,
-          name: LYZR_AGENTS_META.find((a) => a.key === w)?.name || w,
-          status: 'completed',
-          duration_ms: 24,
-          output_summary: `Grounded ${discs.length} deterministic findings with ${citations.length} page citations.`,
-        })),
-      ],
-      grounded_citations: citations,
-      model: 'deterministic-preview',
-      disclaimer: 'Decision support only — NOT legal title certification or official survey.',
-    });
   }
   if (cleanPath === '/tools/convert-extent' && method === 'POST') {
     const extentStr = String(bodyObj.extent_str || '');
@@ -575,57 +318,95 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
     });
   }
 
+  // Batch multi-file upload endpoint (creates or appends to active case and analyzes immediately)
+  if (cleanPath === '/cases/upload-batch' && method === 'POST') {
+    if (!(init.body instanceof FormData)) {
+      return jsonResponse({ detail: 'Expected FormData with uploaded files.' }, 400);
+    }
+    const existingCaseId = String(init.body.get('case_id') || '').trim();
+    const rawFiles = init.body.getAll('files').filter((x): x is File => x instanceof File);
+    if (rawFiles.length === 0) {
+      return jsonResponse({ detail: 'No files attached.' }, 400);
+    }
+    const parsedNew = await Promise.all(rawFiles.map((f) => parseSingleKarnatakaFile(f)));
+    const targetCaseId = existingCaseId && store.casesById[existingCaseId]
+      ? existingCaseId
+      : `BHOOMI-KA-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+    const prevFiles = store.parsedFilesByCase[targetCaseId] || [];
+    const merged = [...prevFiles, ...parsedNew];
+    const analyzedCase = upsertAnalyzedBundle(store, targetCaseId, merged);
+    return jsonResponse({ status: 'processed', case: analyzedCase, uploaded_count: parsedNew.length });
+  }
+
+  // Single-file upload on an existing or fresh case
+  const uploadMatch = cleanPath.match(/^\/cases\/([^/]*)\/documents\/upload$/);
+  if (uploadMatch && method === 'POST') {
+    const rawCid = decodeURIComponent(uploadMatch[1]);
+    if (!(init.body instanceof FormData)) {
+      return jsonResponse({ detail: 'Expected FormData with file.' }, 400);
+    }
+    const f = init.body.get('file');
+    if (!(f instanceof File)) {
+      return jsonResponse({ detail: 'No file attached.' }, 400);
+    }
+    const parsed = await parseSingleKarnatakaFile(f);
+    const targetCaseId = rawCid && store.casesById[rawCid]
+      ? rawCid
+      : `BHOOMI-KA-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+    const prevFiles = store.parsedFilesByCase[targetCaseId] || [];
+    const analyzedCase = upsertAnalyzedBundle(store, targetCaseId, [...prevFiles, parsed]);
+    return jsonResponse({ status: 'processed', case: analyzedCase, uploaded_filename: f.name });
+  }
+
   // Case detail & sub-routes
   const caseMatch = cleanPath.match(/^\/cases\/([^/]+)$/);
   if (caseMatch && method === 'GET') {
     const cid = decodeURIComponent(caseMatch[1]);
     const found = store.casesById[cid];
-    return found ? jsonResponse(found) : jsonResponse({ detail: 'Case not found' }, 404);
+    return found ? jsonResponse(found) : jsonResponse({ detail: 'No uploaded case selected yet' }, 404);
+  }
+  if (caseMatch && method === 'DELETE') {
+    const cid = decodeURIComponent(caseMatch[1]);
+    delete store.casesById[cid];
+    delete store.parsedFilesByCase[cid];
+    delete store.valuationById[cid];
+    delete store.ownershipById[cid];
+    delete store.gisById[cid];
+    store.casesList = store.casesList.filter((c) => c.case_id !== cid);
+    return jsonResponse({ status: 'deleted', case_id: cid });
   }
 
   const pipeMatch = cleanPath.match(/^\/cases\/([^/]+)\/pipeline\/run$/);
   if (pipeMatch && method === 'POST') {
     const cid = decodeURIComponent(pipeMatch[1]);
-    const c = store.casesById[cid];
-    if (c) {
-      c.audit_logs = [
-        {
-          id: `aud-${Date.now()}`,
-          actor_name: 'Demo Reviewer',
-          actor_role: 'reviewer',
-          action: 'PIPELINE_RERUN',
-          details: 'Deterministic rules & ownership graph re-verified in interactive demo session.',
-          created_at: new Date().toISOString(),
-        },
-        ...c.audit_logs,
-      ];
-      return jsonResponse(c);
+    const prev = store.parsedFilesByCase[cid];
+    if (prev && prev.length) {
+      const refreshed = upsertAnalyzedBundle(store, cid, prev);
+      return jsonResponse(refreshed);
     }
   }
 
   const signMatch = cleanPath.match(/^\/cases\/([^/]+)\/reports\/sign$/);
   if (signMatch && method === 'POST') {
     const cid = decodeURIComponent(signMatch[1]);
-    return jsonResponse({
-      case_id: cid,
-      token: 'static-demo-token',
-      download_url: `${BASE}demo-snapshot/reports/${encodeURIComponent(cid)}.pdf`,
-      expires_in_seconds: 300,
-    });
+    const c = store.casesById[cid];
+    const reportLines = [
+      `BHOOMIAI LAND READINESS REPORT (${cid})`,
+      `Case: ${c?.case_name || cid}`,
+      `Location: ${c?.village}, ${c?.taluk}, ${c?.district} | Survey No: ${c?.survey_number}`,
+      `Uploaded Documents: ${(c?.documents || []).map((d) => `${d.filename} (${d.doc_type})`).join(', ')}`,
+      `Discrepancies Found: ${c?.discrepancies.length ?? 0}`,
+      ...(c?.discrepancies || []).map((d) => `- [${d.rule_id}] ${d.rule_name}: ${d.explanation}`),
+    ].join('\n');
+    const blob = new Blob([reportLines], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    return jsonResponse({ case_id: cid, token: 'live-report', download_url: url, expires_in_seconds: 300 });
   }
 
   const valMatch = cleanPath.match(/^\/cases\/([^/]+)\/valuation$/);
   if (valMatch && method === 'GET') {
     const cid = decodeURIComponent(valMatch[1]);
     return jsonResponse(store.valuationById[cid] || { abstained: true, comparables: [] });
-  }
-
-  const valDemoMatch = cleanPath.match(/^\/cases\/([^/]+)\/comparables\/load-demo$/);
-  if (valDemoMatch && method === 'POST') {
-    const cid = decodeURIComponent(valDemoMatch[1]);
-    const demoVal = JSON.parse(JSON.stringify(store.valuationDemoById[cid]));
-    store.valuationById[cid] = demoVal;
-    return jsonResponse(demoVal);
   }
 
   const valAddMatch = cleanPath.match(/^\/cases\/([^/]+)\/comparables$/);
@@ -635,14 +416,12 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
     if (!current) return jsonResponse({ detail: 'Case not found' }, 404);
     const acres = parseExtentToAcres(String(bodyObj.extent_str || '1'));
     const price = Number(bodyObj.sale_price_inr || 0);
-    if (acres <= 0 || price <= 0) {
-      return jsonResponse({ detail: 'Extent and sale price must be positive.' }, 400);
-    }
+    if (acres <= 0 || price <= 0) return jsonResponse({ detail: 'Extent and sale price must be positive.' }, 400);
     const item: ComparableItem = {
       id: `comp-${Date.now()}`,
       label: bodyObj.label || 'Custom Comparable',
       location: bodyObj.location || 'Local Village',
-      sale_date: bodyObj.sale_date || '2026-01',
+      sale_date: bodyObj.sale_date || '2026-12',
       extent_str: bodyObj.extent_str || '1-0',
       extent_acres: Number(acres.toFixed(3)),
       sale_price_inr: price,
@@ -656,66 +435,16 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
     return jsonResponse(store.valuationById[cid]);
   }
 
-  const compVerifyMatch = cleanPath.match(/^\/comparables\/([^/]+)\/verify$/);
-  if (compVerifyMatch && (method === 'PATCH' || method === 'POST')) {
-    const compId = decodeURIComponent(compVerifyMatch[1]);
-    for (const cid of Object.keys(store.valuationById)) {
-      const v = store.valuationById[cid];
-      const idx = v.comparables.findIndex((c) => c.id === compId);
-      if (idx >= 0) {
-        v.comparables[idx].verified = !v.comparables[idx].verified;
-        store.valuationById[cid] = recomputeValuation(v);
-        return jsonResponse(store.valuationById[cid]);
-      }
-    }
-  }
-
-  const compDelMatch = cleanPath.match(/^\/comparables\/([^/]+)$/);
-  if (compDelMatch && method === 'DELETE') {
-    const compId = decodeURIComponent(compDelMatch[1]);
-    for (const cid of Object.keys(store.valuationById)) {
-      const v = store.valuationById[cid];
-      if (v.comparables.some((c) => c.id === compId)) {
-        v.comparables = v.comparables.filter((c) => c.id !== compId);
-        store.valuationById[cid] = recomputeValuation(v);
-        return jsonResponse(store.valuationById[cid]);
-      }
-    }
-  }
-
   const ownMatch = cleanPath.match(/^\/cases\/([^/]+)\/ownership\/graph$/);
   if (ownMatch && method === 'GET') {
     const cid = decodeURIComponent(ownMatch[1]);
     return jsonResponse(store.ownershipById[cid] || { case_id: cid, nodes: [], edges: [] });
   }
 
-  const resolveMatch = cleanPath.match(/^\/cases\/([^/]+)\/persons\/([^/]+)\/resolve$/);
-  if (resolveMatch && method === 'POST') {
-    const cid = decodeURIComponent(resolveMatch[1]);
-    const pid = decodeURIComponent(resolveMatch[2]);
-    const c = store.casesById[cid];
-    if (c) {
-      const p = c.persons.find((x) => x.id === pid);
-      if (p) p.resolution_status = bodyObj.resolution_status || 'verified';
-      return jsonResponse({ case: c });
-    }
-  }
-
   const gisMatch = cleanPath.match(/^\/cases\/([^/]+)\/gis$/);
   if (gisMatch && method === 'GET') {
     const cid = decodeURIComponent(gisMatch[1]);
     return jsonResponse(store.gisById[cid] || { has_geometry: false, qa_checks: [] });
-  }
-  if (gisMatch && method === 'DELETE') {
-    const cid = decodeURIComponent(gisMatch[1]);
-    store.gisById[cid] = await fetchSnap<GeoJsonResponse>(`gis_${cid}.json`);
-    return jsonResponse(store.gisById[cid]);
-  }
-  const gisDemoMatch = cleanPath.match(/^\/cases\/([^/]+)\/gis\/load-demo$/);
-  if (gisDemoMatch && method === 'POST') {
-    const cid = decodeURIComponent(gisDemoMatch[1]);
-    store.gisById[cid] = JSON.parse(JSON.stringify(store.gisDemoById[cid]));
-    return jsonResponse(store.gisById[cid]);
   }
 
   const discReviewMatch = cleanPath.match(/^\/discrepancies\/([^/]+)\/review$/);
@@ -726,153 +455,94 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
       if (d) {
         d.review_status = bodyObj.decision || 'accepted';
         d.reviewer_notes = bodyObj.reviewer_notes || null;
-        d.reviewed_by = 'Demo Reviewer';
+        d.reviewed_by = 'Panel Advocate';
         d.reviewed_at = new Date().toISOString();
         return jsonResponse({ case: c });
       }
     }
   }
 
-  const docCorrectMatch = cleanPath.match(/^\/documents\/([^/]+)\/correct$/);
-  if (docCorrectMatch && method === 'POST') {
-    const docId = decodeURIComponent(docCorrectMatch[1]);
-    for (const c of Object.values(store.casesById)) {
-      const doc = c.documents.find((x) => x.id === docId);
-      if (doc) {
-        const fld = doc.extracted_fields.find((f) => f.field_name === bodyObj.field_name);
-        if (fld) {
-          fld.reviewer_value = bodyObj.corrected_value;
-          fld.verification_status = 'verified';
-          fld.notes = bodyObj.reviewer_notes || null;
-        }
-        return jsonResponse({ case: c });
-      }
-    }
-  }
-
-  if (cleanPath === '/auth/login' && method === 'POST') {
+  if (cleanPath === '/lyzr/status' && method === 'GET') {
     return jsonResponse({
-      access_token: 'demo-session-token',
-      user: { id: 'usr-demo', name: bodyObj.email || 'Demo User', email: bodyObj.email || 'farmer@bhoomiai.in', role: 'farmer' },
+      mode: 'local_preview',
+      configured: true,
+      workers: ['Document Perception', 'Deterministic Legal Auditor', 'Kisan Sahayaka (KN/HI/EN)', 'Bank Collateral Officer'],
+      message: 'Grounded multi-agent orchestrator ready (strictly bound to uploaded documents).',
     });
   }
-  if (cleanPath === '/auth/register' && method === 'POST') {
-    return jsonResponse({
-      access_token: 'demo-session-token',
-      user: { id: 'usr-demo', name: bodyObj.name || 'Farmer', email: bodyObj.email || 'farmer@bhoomiai.in', role: bodyObj.role || 'farmer' },
-    });
-  }
-  if (cleanPath === '/cases' && method === 'POST') {
-    const newId = `BHOOMI-KA-${Date.now().toString(36).toUpperCase().slice(-4)}`;
-    const template = JSON.parse(JSON.stringify(store.casesById['BHOOMI-CLEAN-002']));
-    template.case_id = newId;
-    template.case_name = bodyObj.case_name || 'Uploaded Karnataka Land Record';
-    template.survey_number = bodyObj.survey_number || '64/2';
-    template.village = bodyObj.village || 'Somanahalli';
-    template.taluk = bodyObj.taluk || 'Maddur';
-    template.district = bodyObj.district || 'Mandya';
-    template.is_public_demo = false;
-    store.casesById[newId] = template;
-    store.valuationById[newId] = JSON.parse(JSON.stringify(store.valuationById['BHOOMI-CLEAN-002']));
-    store.ownershipById[newId] = JSON.parse(JSON.stringify(store.ownershipById['BHOOMI-CLEAN-002']));
-    store.gisById[newId] = JSON.parse(JSON.stringify(store.gisById['BHOOMI-CLEAN-002']));
-    store.casesList = [
-      {
-        case_id: newId,
-        case_name: template.case_name,
-        village: template.village,
-        district: template.district,
-        survey_number: template.survey_number,
-        documents_count: template.documents.length,
-        discrepancies_count: template.discrepancies.length,
-        synthetic: true,
-        status: template.status,
-        created_at: new Date().toISOString(),
-      },
-      ...store.casesList,
-    ];
-    return jsonResponse(template, 201);
-  }
 
-  const uploadMatch = cleanPath.match(/^\/cases\/([^/]+)\/documents\/upload$/);
-  if (uploadMatch && method === 'POST') {
-    const cid = decodeURIComponent(uploadMatch[1]);
-    let fname = 'Uploaded_Karnataka_RTC.pdf';
-    let rawText = '';
-    if (init.body instanceof FormData) {
-      const f = init.body.get('file');
-      if (f instanceof File) {
-        fname = f.name;
-        try {
-          rawText = (await f.text()).slice(0, 60000);
-        } catch {
-          rawText = '';
-        }
-      }
+  if (cleanPath === '/lyzr/orchestrate' && method === 'POST') {
+    const cid = String(bodyObj.case_id || '');
+    const query = String(bodyObj.query || '').trim();
+    const langCode = String(bodyObj.language || 'en');
+    const persona = String(bodyObj.persona || 'farmer');
+    const c = store.casesById[cid] || Object.values(store.casesById)[0] || null;
+    const val = c ? store.valuationById[c.case_id] : null;
+
+    if (!c) {
+      const emptyReply =
+        langCode === 'kn'
+          ? 'ಮೊದಲು ಹಂತ 1 ರಲ್ಲಿ ನಿಮ್ಮ ಕರ್ನಾಟಕ ಭೂ ದಾಖಲೆಗಳನ್ನು (ಪಹಣಿ / RTC Form 16, ಮ್ಯುಟೇಶನ್ MR, Kaveri EC) ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ದಾಖಲೆಗಳ ಆಧಾರದ ಮೇಲೆ ಮಾತ್ರ ನಾನು ಸ್ಪಷ್ಟ ಸಲಹೆ ನೀಡುತ್ತೇನೆ.'
+          : langCode === 'hi'
+            ? 'कृपया पहले चरण 1 में अपने कर्नाटक भूमि दस्तावेज़ (Form 16 RTC, MR, Kaveri EC) अपलोड करें। उसके बाद मैं आपके दस्तावेज़ों के आधार पर पूरी जानकारी दूँगा।'
+            : 'Please upload your Karnataka land documents (Form 16 RTC, Form 12 MR, Kaveri Form 15 EC) in Step 1 first. Once uploaded, I will answer strictly from your extracted records and deterministic legal checks.';
+      return jsonResponse({
+        mode: 'local_preview',
+        routed_workers: ['Intake Guide'],
+        reply: emptyReply,
+        language: langCode,
+        grounded_citations: [],
+        specialist_outputs: [],
+      });
     }
-    const hay = `${fname} ${rawText}`.toLowerCase();
-    const looksUnclear =
-      hay.includes('142/2a') ||
-      hay.includes('boregowda') ||
-      hay.includes('unclear') ||
-      hay.includes('katteri') ||
-      hay.includes('pandavapura') ||
-      hay.includes('not yet recorded') ||
-      hay.includes('no discharge') ||
-      hay.includes('oral') ||
-      hay.includes('death') ||
-      hay.includes('vssn pandavapura');
-    const looksClear =
-      !looksUnclear &&
-      (hay.includes('64/2') ||
-        hay.includes('kavitha') ||
-        hay.includes('somanahalli') ||
-        hay.includes('maddur') ||
-        hay.includes('clear') ||
-        hay.includes('nil active') ||
-        hay.includes('fully discharged'));
 
-    const sourceId = looksUnclear ? 'BHOOMI-DEMO-001' : looksClear ? 'BHOOMI-CLEAN-002' : cid;
-    const baseCase = store.casesById[sourceId] || store.casesById['BHOOMI-CLEAN-002'];
-    const analyzed: LandCase = JSON.parse(JSON.stringify(baseCase));
-    analyzed.case_id = cid;
-    analyzed.is_public_demo = false;
-    analyzed.case_name = looksUnclear
-      ? `UPLOADED UNCLEAR · Sy ${analyzed.survey_number} (${fname})`
-      : `UPLOADED CLEAR · Sy ${analyzed.survey_number} (${fname})`;
-    analyzed.audit_logs = [
-      {
-        id: `aud-up-${Date.now()}`,
-        actor_name: 'BhoomiAI Live Upload',
-        actor_role: 'system',
-        action: 'DOCUMENT_UPLOADED_AND_AUDITED',
-        details: looksUnclear
-          ? `Uploaded ${fname}: Deterministic rules detected 4 blockers (R1 Deceased Owner, R4 Oral Partition, R2 12-Gunta Mismatch, R8 Undischarged Charge).`
-          : `Uploaded ${fname}: Deterministic rules verified CLEAR Karnataka title (0 blockers, NIL active encumbrance).`,
-        created_at: new Date().toISOString(),
-      },
-      ...analyzed.audit_logs,
-    ];
-    store.casesById[cid] = analyzed;
-    store.valuationById[cid] = JSON.parse(JSON.stringify(store.valuationById[sourceId] || store.valuationById['BHOOMI-CLEAN-002']));
-    store.ownershipById[cid] = JSON.parse(JSON.stringify(store.ownershipById[sourceId] || store.ownershipById['BHOOMI-CLEAN-002']));
-    store.gisById[cid] = JSON.parse(JSON.stringify(store.gisById[sourceId] || store.gisById['BHOOMI-CLEAN-002']));
-    store.casesList = store.casesList.map((item) =>
-      item.case_id === cid
-        ? {
-            ...item,
-            case_name: analyzed.case_name,
-            village: analyzed.village,
-            district: analyzed.district,
-            survey_number: analyzed.survey_number,
-            documents_count: analyzed.documents.length,
-            discrepancies_count: analyzed.discrepancies.length,
-            status: analyzed.status,
-          }
-        : item
+    const discs = c.discrepancies || [];
+    const owner = c.persons?.[0]?.canonical_name || 'Recorded Khatedar';
+    const docsList = c.documents.map((d) => `${d.filename} (${d.doc_type})`).join(', ');
+    const extent = val?.subject_extent_acres ? `${val.subject_extent_acres.toFixed(2)} acres` : 'uploaded extent';
+    const estVal = val?.median_price_per_acre_inr && val?.subject_extent_acres
+      ? `₹${Math.round((val.median_price_per_acre_inr * val.subject_extent_acres) / 100000)} Lakhs`
+      : 'awaiting comparables';
+
+    const citations = discs.flatMap((d) =>
+      (d.evidence_refs || []).map((ev) => ({
+        rule_id: d.rule_id,
+        document_id: ev.document_id,
+        document_name: ev.document_name,
+        page: ev.page || 1,
+        excerpt: ev.original_text,
+      }))
     );
-    return jsonResponse({ status: 'processed', case: analyzed, uploaded_filename: fname });
+
+    let reply = '';
+    if (langCode === 'kn') {
+      if (discs.length === 0) {
+        reply = `ಸರ್ವೆ ನಂ. ${c.survey_number} (${c.village}, ${c.taluk} ತಾಲೂಕು, ${c.district}) ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಂಡಿದೆ.\n• ಖಾತೆದಾರರು: ${owner} (${extent})\n• ದಾಖಲೆ ಸ್ಥಿತಿ: ಸಂಪೂರ್ಣ ಸ್ಪಷ್ಟವಾಗಿದೆ (0 ಅಡೆತಡೆಗಳು). ಕಾಲಂ 11 ರಲ್ಲಿ ಯಾವುದೇ ಬಾಕಿ ಸಾಲವಿಲ್ಲ.\n• ಅಂದಾಜು ಮಾರುಕಟ್ಟೆ ಮೌಲ್ಯ: ${estVal}.\n• ಮುಂದಿನ ಹಂತ: ನೀವು 7% KCC ಬ್ಯಾಂಕ್ ಸಾಲಕ್ಕೆ ಅಥವಾ ದಲ್ಲಾಳಿ ಇಲ್ಲದೆ ನೇರ ಮಾರಾಟಕ್ಕೆ ಸುರಕ್ಷಿತವಾಗಿ ಮುಂದುವರಿಯಬಹುದು.`;
+      } else {
+        const bullets = discs.map((d, i) => `${i + 1}. [${d.rule_id}] ${d.rule_name} — ${d.suggested_next_step}`).join('\n');
+        reply = `ಸರ್ವೆ ನಂ. ${c.survey_number} (${c.village}, ${c.taluk}) ದಾಖಲೆಗಳಲ್ಲಿ ${discs.length} ಪ್ರಮುಖ ಅಡೆತಡೆಗಳು ಕಂಡುಬಂದಿವೆ:\n${bullets}\n\nಮುಂದಿನ ಕ್ರಮ: ನಾಡಕಚೇರಿಯಲ್ಲಿ ವಂಶವೃಕ್ಷ ಮತ್ತು ಫಾರ್ಮ್ 21 ಪೌತಿ ಖಾತೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ, ತದನಂತರ ಪ್ಯಾನೆಲ್ ವಕೀಲರ ಸಹಿ ಪಡೆದು ಬ್ಯಾಂಕ್ ಸಾಲಕ್ಕೆ ಮುಂದುವರಿಯಿರಿ.`;
+      }
+    } else if (discs.length === 0) {
+      reply = `**CLEAR TITLE AUDIT — Survey ${c.survey_number} (${c.village}, ${c.taluk}, ${c.district})**\n• **Verified Khatedar:** ${owner} | **Extent:** ${extent}\n• **Uploaded Documents:** ${docsList}\n• **Deterministic Audit (R1–R16):** 0 blockers detected. Prior encumbrances are formally discharged (NIL active Column 11 liability).\n• **Indicative Market Value:** ${estVal}\n• **Recommendation (${persona}):** Collateral is clear for 7% KCC / agricultural bank underwriting or zero-broker direct sale upon final panel advocate sign-off.`;
+    } else {
+      const bullets = discs
+        .map((d, i) => `${i + 1}. **${d.rule_id} — ${d.rule_name}:** ${d.explanation}\n   *Action:* ${d.suggested_next_step}`)
+        .join('\n');
+      reply = `**HOLD / ${discs.length} BLOCKERS DETECTED — Survey ${c.survey_number} (${c.village}, ${c.taluk}, ${c.district})**\n• **Uploaded Files:** ${docsList}\n• **Query:** "${query}"\n\n${bullets}\n\n**Human Gate Notice:** Form 21 Pauti Khata, Registered Partition + Mojini Form 11E Phodi, and Kaveri Discharge Deed must be verified and signed by a licensed Karnataka advocate before loan sanction or sale.`;
+    }
+
+    return jsonResponse({
+      mode: 'local_preview',
+      routed_workers: ['Document Perception', 'Deterministic Rules (R1–R16)', persona === 'banker' ? 'Bank Collateral Officer' : 'Kisan Sahayaka'],
+      reply,
+      language: langCode,
+      grounded_citations: citations,
+      specialist_outputs: [
+        { worker: 'Document Perception', summary: `Parsed ${c.documents.length} uploaded Karnataka file(s) for Survey ${c.survey_number}.` },
+        { worker: 'Deterministic Rules Engine', summary: discs.length === 0 ? '0 blockers — Clear Title.' : `${discs.length} high-priority blocker(s): ${discs.map((d) => d.rule_id).join(', ')}.` },
+      ],
+    });
   }
 
-  return jsonResponse({ detail: `Endpoint ${cleanPath} not available in static preview mode.` }, 404);
+  return jsonResponse({ detail: `Endpoint ${cleanPath} not available.` }, 404);
 }

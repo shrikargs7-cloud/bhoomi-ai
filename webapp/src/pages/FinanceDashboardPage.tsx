@@ -16,6 +16,7 @@ import {
   FileCheck2,
   Gavel,
   ArrowUpRight,
+  Upload,
 } from 'lucide-react';
 import { useBhoomi } from '../context/BhoomiContext';
 import { ValuationResponse } from '../types/bhoomi';
@@ -28,7 +29,7 @@ type StressScenario = 'base' | 'monsoon' | 'distress';
 
 export const FinanceDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeCase, apiFetch, downloadReadinessPdf, showToast } = useBhoomi();
+  const { activeCase, apiFetch, downloadReadinessPdf, uploadDocumentsBatch, showToast } = useBhoomi();
 
   const [activeTab, setActiveTab] = useState<BankerTab>('credit_risk');
   const [valuation, setValuation] = useState<ValuationResponse | null>(null);
@@ -269,55 +270,22 @@ export const FinanceDashboardPage: React.FC = () => {
     analytics.documentsCount === 0 ? 1 : analytics.openIssuesCount > 0 ? 3 : 4;
   const originationPct = originationStep * 20;
 
-  const collateralPool = useMemo(
-    () => [
+  const collateralPool = useMemo(() => {
+    if (!activeCase) return [];
+    return [
       {
-        name: `${analytics.village} Survey ${analytics.surveyNumber} (${analytics.extentAcres.toFixed(2)} ac — Active Case)`,
+        name: `${analytics.village} Survey ${analytics.surveyNumber} (${analytics.extentAcres.toFixed(2)} ac — Uploaded Case)`,
         category: analytics.soilAndKharab.split('(')[0].trim() || 'Agricultural Freehold',
         rating: analytics.bhoomiScore >= 720 ? 'AAA' : analytics.bhoomiScore >= 600 ? 'AA' : 'BBB',
         currentValue: `₹${analytics.totalMarketValue.toLocaleString('en-IN')}`,
         haircut: `${analytics.haircutPct}%`,
         riskWeight: `${sim.rwaWeightPct}%`,
         liquidity: analytics.bhoomiScore >= 720 ? 'Tier 1' : 'Tier 2',
-        status: analytics.hasActiveMortgage ? 'Review' : 'Active',
+        status: analytics.hasActiveMortgage || activeCase.discrepancies.length > 0 ? 'Review' : 'Active',
         isCurrent: true,
       },
-      {
-        name: 'Devanahalli Survey 45/A (NH Industrial Corridor)',
-        category: 'DC Converted (Sec. 95)',
-        rating: 'AAA',
-        currentValue: '₹2,40,00,000',
-        haircut: '8.0%',
-        riskWeight: '20%',
-        liquidity: 'Tier 1',
-        status: 'Active',
-        isCurrent: false,
-      },
-      {
-        name: 'Nelamangala Survey 102/2 (Horticulture Estate)',
-        category: 'Agricultural Freehold',
-        rating: 'AA+',
-        currentValue: '₹62,00,000',
-        haircut: '12.0%',
-        riskWeight: '35%',
-        liquidity: 'Tier 2',
-        status: 'Pledged',
-        isCurrent: false,
-      },
-      {
-        name: 'Channapatna Survey 19 (Silk Sericulture Farm)',
-        category: 'Rural Agricultural',
-        rating: 'AAA',
-        currentValue: '₹45,00,000',
-        haircut: '6.5%',
-        riskWeight: '0%',
-        liquidity: 'Tier 1',
-        status: 'Active',
-        isCurrent: false,
-      },
-    ],
-    [analytics, sim.rwaWeightPct]
-  );
+    ];
+  }, [activeCase, analytics, sim.rwaWeightPct]);
 
   const filteredPool = useMemo(() => {
     const q = poolSearch.trim().toLowerCase();
@@ -332,8 +300,80 @@ export const FinanceDashboardPage: React.FC = () => {
     });
   }, [collateralPool, poolSearch, statusFilter]);
 
+  if (!activeCase) {
+    return (
+      <div className="max-w-4xl mx-auto py-12 space-y-6">
+        <div className="rounded-3xl bg-white border border-slate-200 p-8 md:p-10 shadow-xs text-center space-y-5">
+          <div className="mx-auto h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+            <Landmark className="w-7 h-7" />
+          </div>
+          <div className="space-y-2 max-w-xl mx-auto">
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              Banker Credit, Pre-LSR &amp; Collateral Terminal
+            </p>
+            <h1 className="text-2xl font-extrabold text-slate-900">
+              Upload Karnataka Land Documents to Run Credit Underwriting
+            </h1>
+            <p className="text-sm text-slate-600 leading-relaxed">
+              No preloaded demo collateral is displayed. Upload the applicant&apos;s Karnataka Form 16 RTC, Form 12 Mutation (MR), and Kaveri Form 15 EC to compute live LTV, Stressed DSCR, Ind-AS 109 ECL, Basel III RWA, and Pre-LSR sanction conditions.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <label className="inline-flex items-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white px-6 py-3 text-sm font-bold shadow-sm transition cursor-pointer">
+              <Upload className="w-4 h-4" />
+              <span>Upload Applicant Karnataka PDFs</span>
+              <input
+                type="file"
+                multiple
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                className="hidden"
+                onChange={(e) => {
+                  const files = e.target.files ? Array.from(e.target.files) : [];
+                  if (files.length) void uploadDocumentsBatch(files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center gap-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 px-5 py-3 text-sm font-bold transition cursor-pointer"
+            >
+              <span>Go to Step 1 Intake</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 pb-12">
+      {/* AUTOMATIC MANUAL VERIFICATION HOLD BANNER FOR UNCLEAR RECORDS */}
+      {activeCase.discrepancies.length > 0 && (
+        <div className="rounded-2xl bg-red-50 border-2 border-red-300 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-red-950 space-y-1">
+              <p className="font-extrabold text-sm">
+                SANCTION HELD — ROUTED FOR MANUAL ADVOCATE VERIFICATION ({activeCase.discrepancies.length} Statutory Blockers)
+              </p>
+              <p>
+                Triggered rules ({activeCase.discrepancies.map((d) => d.rule_id).join(', ')}) block automated credit approval on Survey {activeCase.survey_number}. Empanelled lawyer manual verification is mandatory before disbursement.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/evidence-studio')}
+            className="shrink-0 rounded-xl bg-red-700 hover:bg-red-800 text-white px-4 py-2 text-xs font-bold transition cursor-pointer"
+          >
+            Inspect in OCR Studio →
+          </button>
+        </div>
+      )}
+
       {/* Top Header with 3 Clean Banker Tabs */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
