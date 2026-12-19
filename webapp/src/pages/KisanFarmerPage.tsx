@@ -14,8 +14,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
-  Database,
-  FolderPlus,
   MapPin,
   Maximize2,
 } from 'lucide-react';
@@ -29,7 +27,6 @@ import { LeafletParcelMap } from '../components/gis/LeafletParcelMap';
 import { LyzrQuickAssistant } from '../components/LyzrQuickAssistant';
 import {
   FARMER_TERMS,
-  SAMPLE_MANUAL_DATASET,
   buildManualDatasetPdfFile,
   deriveLiveAnalytics,
 } from '../lib/domainAnalytics';
@@ -50,21 +47,21 @@ const FALLBACK_PARCEL_GEOJSON = {
     {
       type: 'Feature',
       properties: {
-        survey_number: '84/1',
-        label: 'Survey 84/1 (Ramanagara)',
-        owner: 'Basavaraju S/o Late Nanjegowda',
-        recorded_extent: '4 Acres 12 Guntas',
+        survey_number: '64/2',
+        label: 'CLEAR · Survey 64/2 (Somanahalli, Maddur, Mandya)',
+        owner: 'Smt. Kavitha H. Gowda',
+        recorded_extent: '2 Acres 20 Guntas',
         is_subject: true,
       },
       geometry: {
         type: 'Polygon',
         coordinates: [
           [
-            [77.2779, 12.7196],
-            [77.2797, 12.7198],
-            [77.2795, 12.7214],
-            [77.2777, 12.7211],
-            [77.2779, 12.7196],
+            [77.0442, 12.5841],
+            [77.0454, 12.5841],
+            [77.0454, 12.585],
+            [77.0442, 12.585],
+            [77.0442, 12.5841],
           ],
         ],
       },
@@ -77,6 +74,7 @@ export const KisanFarmerPage: React.FC = () => {
   const {
     lang,
     activeCase,
+    selectCase,
     user,
     apiFetch,
     showToast,
@@ -129,7 +127,7 @@ export const KisanFarmerPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [activeCase?.case_id, apiFetch]);
+  }, [activeCase?.case_id, activeCase?.audit_logs?.length, apiFetch]);
 
   const analytics = useMemo(() => deriveLiveAnalytics(activeCase, valuation), [activeCase, valuation]);
   const parcelGeojson = gisData?.geojson?.features?.length ? gisData.geojson : FALLBACK_PARCEL_GEOJSON;
@@ -137,27 +135,27 @@ export const KisanFarmerPage: React.FC = () => {
   const [buyersList, setBuyersList] = useState<VerifiedBuyer[]>([
     {
       id: 'b1',
-      name: 'Ramanagara Farmers Collective FPO',
+      name: 'Mandya Organic Sugarcane & Horticulture FPO',
       type: 'Organic Farm FPO',
-      offeredRatePerAcre: 4350000,
-      intendedUse: 'High-Density Silk Sericulture & Horticulture',
+      offeredRatePerAcre: 4850000,
+      intendedUse: 'Canal-Irrigated Organic Sugarcane & Coconut Farming',
       solvencyStatus: 'Bank Solvency Verified (₹2.5 Cr)',
       status: 'active',
     },
     {
       id: 'b2',
-      name: 'Mysore Agro Logistics Ltd.',
+      name: 'Mysuru–Mandya Agro Logistics Ltd.',
       type: 'Agri-Tech Enterprise',
-      offeredRatePerAcre: 4500000,
-      intendedUse: 'Cold Storage & Farm Gate Processing Depot',
+      offeredRatePerAcre: 5100000,
+      intendedUse: 'Cold Storage & Farm-Gate Processing Depot',
       solvencyStatus: 'Escrow Funded',
       status: 'active',
     },
     {
       id: 'b3',
-      name: 'S. Nanjappa & Sons (Local Agriculturist)',
+      name: 'Sri Puttegowda & Sons (Local Agriculturist)',
       type: 'Individual Farmer',
-      offeredRatePerAcre: 4100000,
+      offeredRatePerAcre: 4600000,
       intendedUse: 'Consolidated Family Farming Expansion',
       solvencyStatus: 'Direct KYC Verified',
       status: 'active',
@@ -180,12 +178,12 @@ export const KisanFarmerPage: React.FC = () => {
         }
       }
       await createCase({
-        case_name: 'My Land Record Check',
-        survey_number: '112/3A',
-        village: 'Bidadi',
-        hobli: 'Bidadi Hobli',
-        taluk: 'Ramanagara',
-        district: 'Ramanagara',
+        case_name: 'My Karnataka Land Record Check',
+        survey_number: '64/2',
+        village: 'Somanahalli',
+        hobli: 'Kasaba',
+        taluk: 'Maddur',
+        district: 'Mandya',
         external_llm_consent: false,
       });
     } finally {
@@ -194,31 +192,18 @@ export const KisanFarmerPage: React.FC = () => {
   };
 
   const handleFileUpload = async (file: File) => {
-    if (activeCase?.is_public_demo) {
-      showToast('Public demo cases are read-only. Click "Enable Private Upload" first.', 'warn');
-      return;
-    }
     const lower = file.name.toLowerCase();
     if (lower.endsWith('.json') || lower.endsWith('.csv') || lower.endsWith('.txt')) {
       const text = await file.text();
       const pdfFile = buildManualDatasetPdfFile(text, file.name);
-      showToast(`Converted dataset (${file.name}) to RTC PDF — running analytics...`, 'ok');
+      showToast(`Converted dataset (${file.name}) to Karnataka RTC PDF — running analytics...`, 'ok');
       await uploadDocument(pdfFile);
     } else {
       await uploadDocument(file);
     }
   };
 
-  const handleDownloadSampleDataset = () => {
-    const blob = new Blob([JSON.stringify(SAMPLE_MANUAL_DATASET, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'bhoomiai_sample_manual_dataset.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Sample manual dataset downloaded. Edit and upload it in Step 1!', 'ok');
-  };
+  const baseUrl = import.meta.env.BASE_URL || '/';
 
   const handleSendCounter = () => {
     if (!selectedBuyer) return;
@@ -321,38 +306,71 @@ export const KisanFarmerPage: React.FC = () => {
                 {kn ? 'ನಿಮ್ಮ ಜಮೀನಿನ ದಾಖಲೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ' : 'Upload Your Land Record (Pahani / RTC / Sale Deed)'}
               </h2>
               <p className="text-xs text-slate-500">
-                Supports phone camera photo, PDF, or a manual dataset (.json / .csv) to test live analytics
+                Upload a Karnataka Form 16 RTC (Pahani), Form 12 Mutation (MR), or Kaveri Form 15 EC PDF/image
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDownloadSampleDataset}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer self-start sm:self-center"
-          >
-            <Database className="w-3.5 h-3.5" />
-            <span>Download Sample Dataset (.json)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            <a
+              href={`${baseUrl}demo-docs/KA_Clear_RTC_Form16_Sy64_2.pdf`}
+              download="KA_Clear_RTC_Form16_Sy64_2.pdf"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Clear KA RTC (Sy 64/2)</span>
+            </a>
+            <a
+              href={`${baseUrl}demo-docs/KA_Unclear_RTC_Form16_Sy142_2A.pdf`}
+              download="KA_Unclear_RTC_Form16_Sy142_2A.pdf"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Unclear KA RTC (Sy 142/2A)</span>
+            </a>
+          </div>
         </div>
 
-        {activeCase?.is_public_demo && (
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-amber-950">
-              <strong>Viewing Sample Demo Land:</strong> To upload your own paper or manual dataset, click the button on
-              the right to create your own private check.
-            </p>
-            <button
-              type="button"
-              onClick={handleStartPrivateCase}
-              disabled={creatingPrivate}
-              className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white px-4 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-            >
-              <FolderPlus className="w-4 h-4" />
-              <span>{creatingPrivate ? 'Creating...' : 'Enable Private Upload'}</span>
-            </button>
-          </div>
-        )}
+        {/* QUICK SWITCH BETWEEN THE 2 KARNATAKA DEMO RECORDS */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => selectCase('BHOOMI-CLEAN-002')}
+            className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+              activeCase?.case_id === 'BHOOMI-CLEAN-002'
+                ? 'border-emerald-600 bg-emerald-50/70'
+                : 'border-slate-200 bg-slate-50/60 hover:border-emerald-300'
+            }`}
+          >
+            <div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Record 1 · CLEAR KARNATAKA TITLE
+              </span>
+              <p className="text-sm font-bold text-slate-900 mt-0.5">Maddur Survey 64/2 · Somanahalli, Mandya</p>
+              <p className="text-xs text-slate-600 mt-0.5">Smt. Kavitha H. Gowda · 2 Ac 20 Gt · 0 Blockers · NIL Charge</p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-emerald-700 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => selectCase('BHOOMI-DEMO-001')}
+            className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer flex items-center justify-between gap-3 ${
+              activeCase?.case_id === 'BHOOMI-DEMO-001'
+                ? 'border-red-500 bg-red-50/60'
+                : 'border-slate-200 bg-slate-50/60 hover:border-red-300'
+            }`}
+          >
+            <div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-red-700">
+                <AlertTriangle className="w-3.5 h-3.5" /> Record 2 · UNCLEAR / DISPUTED RECORD
+              </span>
+              <p className="text-sm font-bold text-slate-900 mt-0.5">Pandavapura Survey 142/2A · Katteri, Mandya</p>
+              <p className="text-xs text-slate-600 mt-0.5">Late Boregowda (2004) · 4 Ac 08 Gt · 4 High Blockers (R1/R4/R2/R8)</p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-red-700 shrink-0" />
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <button

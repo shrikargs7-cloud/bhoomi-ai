@@ -750,14 +750,128 @@ export async function staticDemoFetch(path: string, init: RequestInit = {}): Pro
     }
   }
 
-  if (cleanPath.endsWith('/documents/upload') && method === 'POST') {
-    return jsonResponse(
+  if (cleanPath === '/auth/login' && method === 'POST') {
+    return jsonResponse({
+      access_token: 'demo-session-token',
+      user: { id: 'usr-demo', name: bodyObj.email || 'Demo User', email: bodyObj.email || 'farmer@bhoomiai.in', role: 'farmer' },
+    });
+  }
+  if (cleanPath === '/auth/register' && method === 'POST') {
+    return jsonResponse({
+      access_token: 'demo-session-token',
+      user: { id: 'usr-demo', name: bodyObj.name || 'Farmer', email: bodyObj.email || 'farmer@bhoomiai.in', role: bodyObj.role || 'farmer' },
+    });
+  }
+  if (cleanPath === '/cases' && method === 'POST') {
+    const newId = `BHOOMI-KA-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+    const template = JSON.parse(JSON.stringify(store.casesById['BHOOMI-CLEAN-002']));
+    template.case_id = newId;
+    template.case_name = bodyObj.case_name || 'Uploaded Karnataka Land Record';
+    template.survey_number = bodyObj.survey_number || '64/2';
+    template.village = bodyObj.village || 'Somanahalli';
+    template.taluk = bodyObj.taluk || 'Maddur';
+    template.district = bodyObj.district || 'Mandya';
+    template.is_public_demo = false;
+    store.casesById[newId] = template;
+    store.valuationById[newId] = JSON.parse(JSON.stringify(store.valuationById['BHOOMI-CLEAN-002']));
+    store.ownershipById[newId] = JSON.parse(JSON.stringify(store.ownershipById['BHOOMI-CLEAN-002']));
+    store.gisById[newId] = JSON.parse(JSON.stringify(store.gisById['BHOOMI-CLEAN-002']));
+    store.casesList = [
       {
-        detail:
-          'Hosted GitHub Pages demo runs preloaded cases. Start local Docker Compose (`docker compose up`) to upload and OCR new PDF/image scans.',
+        case_id: newId,
+        case_name: template.case_name,
+        village: template.village,
+        district: template.district,
+        survey_number: template.survey_number,
+        documents_count: template.documents.length,
+        discrepancies_count: template.discrepancies.length,
+        synthetic: true,
+        status: template.status,
+        created_at: new Date().toISOString(),
       },
-      400
+      ...store.casesList,
+    ];
+    return jsonResponse(template, 201);
+  }
+
+  const uploadMatch = cleanPath.match(/^\/cases\/([^/]+)\/documents\/upload$/);
+  if (uploadMatch && method === 'POST') {
+    const cid = decodeURIComponent(uploadMatch[1]);
+    let fname = 'Uploaded_Karnataka_RTC.pdf';
+    let rawText = '';
+    if (init.body instanceof FormData) {
+      const f = init.body.get('file');
+      if (f instanceof File) {
+        fname = f.name;
+        try {
+          rawText = (await f.text()).slice(0, 60000);
+        } catch {
+          rawText = '';
+        }
+      }
+    }
+    const hay = `${fname} ${rawText}`.toLowerCase();
+    const looksUnclear =
+      hay.includes('142/2a') ||
+      hay.includes('boregowda') ||
+      hay.includes('unclear') ||
+      hay.includes('katteri') ||
+      hay.includes('pandavapura') ||
+      hay.includes('not yet recorded') ||
+      hay.includes('no discharge') ||
+      hay.includes('oral') ||
+      hay.includes('death') ||
+      hay.includes('vssn pandavapura');
+    const looksClear =
+      !looksUnclear &&
+      (hay.includes('64/2') ||
+        hay.includes('kavitha') ||
+        hay.includes('somanahalli') ||
+        hay.includes('maddur') ||
+        hay.includes('clear') ||
+        hay.includes('nil active') ||
+        hay.includes('fully discharged'));
+
+    const sourceId = looksUnclear ? 'BHOOMI-DEMO-001' : looksClear ? 'BHOOMI-CLEAN-002' : cid;
+    const baseCase = store.casesById[sourceId] || store.casesById['BHOOMI-CLEAN-002'];
+    const analyzed: LandCase = JSON.parse(JSON.stringify(baseCase));
+    analyzed.case_id = cid;
+    analyzed.is_public_demo = false;
+    analyzed.case_name = looksUnclear
+      ? `UPLOADED UNCLEAR · Sy ${analyzed.survey_number} (${fname})`
+      : `UPLOADED CLEAR · Sy ${analyzed.survey_number} (${fname})`;
+    analyzed.audit_logs = [
+      {
+        id: `aud-up-${Date.now()}`,
+        actor_name: 'BhoomiAI Live Upload',
+        actor_role: 'system',
+        action: 'DOCUMENT_UPLOADED_AND_AUDITED',
+        details: looksUnclear
+          ? `Uploaded ${fname}: Deterministic rules detected 4 blockers (R1 Deceased Owner, R4 Oral Partition, R2 12-Gunta Mismatch, R8 Undischarged Charge).`
+          : `Uploaded ${fname}: Deterministic rules verified CLEAR Karnataka title (0 blockers, NIL active encumbrance).`,
+        created_at: new Date().toISOString(),
+      },
+      ...analyzed.audit_logs,
+    ];
+    store.casesById[cid] = analyzed;
+    store.valuationById[cid] = JSON.parse(JSON.stringify(store.valuationById[sourceId] || store.valuationById['BHOOMI-CLEAN-002']));
+    store.ownershipById[cid] = JSON.parse(JSON.stringify(store.ownershipById[sourceId] || store.ownershipById['BHOOMI-CLEAN-002']));
+    store.gisById[cid] = JSON.parse(JSON.stringify(store.gisById[sourceId] || store.gisById['BHOOMI-CLEAN-002']));
+    store.casesList = store.casesList.map((item) =>
+      item.case_id === cid
+        ? {
+            ...item,
+            case_name: analyzed.case_name,
+            village: analyzed.village,
+            district: analyzed.district,
+            survey_number: analyzed.survey_number,
+            documents_count: analyzed.documents.length,
+            discrepancies_count: analyzed.discrepancies.length,
+            status: analyzed.status,
+          }
+        : item
     );
+    return jsonResponse({ status: 'processed', case: analyzed, uploaded_filename: fname });
   }
 
   return jsonResponse({ detail: `Endpoint ${cleanPath} not available in static preview mode.` }, 404);

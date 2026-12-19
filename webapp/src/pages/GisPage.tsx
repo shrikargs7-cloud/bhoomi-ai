@@ -25,7 +25,8 @@ import { GoogleParcelMap } from '../components/gis/GoogleParcelMap';
 import { CadastralTimeLapseModal } from '../components/CadastralTimeLapseModal';
 
 const VILLAGE_PRESETS = [
-  { label: 'Ramanagara Sy 84/1', lat: 12.7208, lng: 77.2789 },
+  { label: 'CLEAR · Maddur Sy 64/2', lat: 12.5845, lng: 77.0448 },
+  { label: 'UNCLEAR · Pandavapura Sy 142/2A', lat: 12.5018, lng: 76.669 },
   { label: 'Bidadi Hobli', lat: 12.7966, lng: 77.3863 },
   { label: 'Mandya Sy 114', lat: 12.5218, lng: 76.8951 },
   { label: 'Devanahalli NH-44', lat: 13.2473, lng: 77.7126 },

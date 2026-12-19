@@ -318,9 +318,9 @@ export function deriveLiveAnalytics(
   return {
     ownerName: extractedOwner,
     surveyNumber: activeCase?.survey_number || '84/1',
-    village: activeCase?.village || 'Ramanagara Rural',
-    taluk: activeCase?.taluk || 'Ramanagara',
-    district: activeCase?.district || 'Ramanagara',
+    village: activeCase?.village || 'Somanahalli',
+    taluk: activeCase?.taluk || 'Maddur',
+    district: activeCase?.district || 'Mandya',
     khataNumber,
     mutationOrder,
     soilAndKharab,

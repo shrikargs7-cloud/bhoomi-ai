@@ -67,7 +67,7 @@ export const UI_STRINGS: Record<Lang, Record<string, string>> = {
 
     // Workspace panels
     cases_panel_title: 'Land Cases in Workspace',
-    cases_panel_sub: 'Switch between the golden Ramanagara case (4 issues), clean Mandya case (0 issues), or create your own.',
+    cases_panel_sub: 'Switch between the CLEAR Karnataka record (Maddur Sy 64/2, 0 blockers) and UNCLEAR record (Pandavapura Sy 142/2A, 4 blockers), or upload a Karnataka PDF.',
     pipeline_trace_title: 'Pipeline Execution Trace',
     audit_log_title: 'Case Audit Log',
     checks_label: 'Checks',

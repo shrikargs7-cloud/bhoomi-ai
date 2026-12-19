@@ -1,16 +1,59 @@
 {
   "case_id": "BHOOMI-DEMO-001",
-  "abstained": true,
-  "message": "Insufficient verified comparable evidence to produce a reliable valuation.",
-  "verified_count": 0,
-  "total_count": 0,
-  "subject_extent_acres": 1.875,
-  "subject_extent_source": "RTC_Form16_2023.pdf (1-35 (1 Acre 35 Guntas))",
-  "min_price_per_acre_inr": null,
-  "median_price_per_acre_inr": null,
-  "max_price_per_acre_inr": null,
-  "estimated_range_inr": null,
-  "method": "Comparable-based arithmetic range (Abstained: < 3 verified comparables)",
-  "limitations": "Comparable-based arithmetic baseline only. NOT a registered valuer report, bank appraisal, or official Sub-Registrar guidance valuation.",
-  "comparables": []
+  "abstained": false,
+  "message": "Market benchmark Rs. 45L (4.20 ac @ Rs. 10.7L/ac) from 3 SRO Pandavapura sales — realization conditional on clearing 4 blockers.",
+  "verified_count": 3,
+  "total_count": 3,
+  "subject_extent_acres": 4.2,
+  "subject_extent_source": "KA_Unclear_RTC_Form16_Sy142_2A.pdf (4-08-00)",
+  "min_price_per_acre_inr": 980000,
+  "median_price_per_acre_inr": 1071429,
+  "max_price_per_acre_inr": 1180000,
+  "estimated_range_inr": [
+    4116000,
+    4956000
+  ],
+  "method": "Verified SRO Comparable Median (Pandavapura Dry/Semi-Irrigated)",
+  "limitations": "Collateral is currently UNBANKABLE due to R1/R4/R2/R8 blockers; value shown is post-remediation market value (~Rs. 45L).",
+  "comparables": [
+    {
+      "id": "comp-unc-1",
+      "label": "SRO Pandavapura Sale #PNP-310",
+      "location": "Katteri Sy 141/1",
+      "sale_date": "2026-03",
+      "extent_str": "3-00",
+      "extent_acres": 3.0,
+      "sale_price_inr": 3214287,
+      "price_per_acre_inr": 1071429,
+      "source_ref": "Kaveri SRO Pandavapura",
+      "verified": true,
+      "synthetic": true
+    },
+    {
+      "id": "comp-unc-2",
+      "label": "SRO Pandavapura Sale #PNP-445",
+      "location": "Katteri Sy 144/3",
+      "sale_date": "2026-06",
+      "extent_str": "2-20",
+      "extent_acres": 2.5,
+      "sale_price_inr": 2450000,
+      "price_per_acre_inr": 980000,
+      "source_ref": "Kaveri SRO Pandavapura",
+      "verified": true,
+      "synthetic": true
+    },
+    {
+      "id": "comp-unc-3",
+      "label": "SRO Pandavapura Sale #PNP-612",
+      "location": "Melukote Sy 138/2",
+      "sale_date": "2026-09",
+      "extent_str": "4-00",
+      "extent_acres": 4.0,
+      "sale_price_inr": 4720000,
+      "price_per_acre_inr": 1180000,
+      "source_ref": "Kaveri SRO Pandavapura",
+      "verified": true,
+      "synthetic": true
+    }
+  ]
 }

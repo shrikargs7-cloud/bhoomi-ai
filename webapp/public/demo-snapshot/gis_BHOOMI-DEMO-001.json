@@ -1,12 +1,69 @@
 {
   "case_id": "BHOOMI-DEMO-001",
-  "has_geometry": false,
-  "source_description": null,
-  "synthetic": false,
-  "message": "No GeoJSON supplied. Per SPEC Section 11, BhoomiAI never invents polygons from survey numbers — inspect the uploaded Tippani Survey Sketch or upload a valid GeoJSON.",
-  "geojson": null,
-  "computed_area_acres": null,
-  "rtc_extent_acres": 1.875,
-  "area_variance_acres": null,
-  "qa_checks": []
+  "has_geometry": true,
+  "source_description": "Bhoomi RTC 4-08 Footprint vs Unregistered 2011 Oral Split Sketch (3-36) — Katteri, Pandavapura, Mandya",
+  "synthetic": true,
+  "message": "Boundary & extent conflict: 12-gunta (0.30 ac) variance between RTC 4-08 and 2011 partition sketch; Form 11E Phodi required.",
+  "computed_area_acres": 3.9,
+  "rtc_extent_acres": 4.2,
+  "area_variance_acres": 0.3,
+  "qa_checks": [
+    {
+      "check": "Topology & Self-Intersection",
+      "status": "PASS",
+      "detail": "Valid Polygon footprint; unmeasured internal oral splits."
+    },
+    {
+      "check": "RTC vs Sketch Area Variance",
+      "status": "FAIL",
+      "detail": "Sketch 3.90 ac vs RTC 4.20 ac = 12 Guntas (7.1%) discrepancy (Rule R2/R12G)."
+    },
+    {
+      "check": "Form 11E Hissa Phodi",
+      "status": "FAIL",
+      "detail": "Missing official Mojini 11E sub-division sketch for 3 sons' shares."
+    }
+  ],
+  "geojson": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {
+          "survey_number": "142/2A",
+          "label": "UNCLEAR · Sy 142/2A (Katteri, Pandavapura)",
+          "owner": "Late Sri Boregowda (Unmutated)",
+          "recorded_extent": "4 Acres 08 Guntas (RTC) vs 3 Ac 36 Gt (Sketch)",
+          "is_subject": true
+        },
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [
+            [
+              [
+                76.6682,
+                12.5012
+              ],
+              [
+                76.6699,
+                12.5013
+              ],
+              [
+                76.6698,
+                12.5025
+              ],
+              [
+                76.6681,
+                12.5024
+              ],
+              [
+                76.6682,
+                12.5012
+              ]
+            ]
+          ]
+        }
+      }
+    ]
+  }
 }

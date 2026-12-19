@@ -87,7 +87,7 @@ const BhoomiContext = createContext<BhoomiContextValue | undefined>(undefined);
 
 export const BhoomiProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeCaseId, setActiveCaseId] = useState<string>(
-    () => localStorage.getItem('bhoomi_case_id') || 'BHOOMI-DEMO-001'
+    () => localStorage.getItem('bhoomi_case_id') || 'BHOOMI-CLEAN-002'
   );
   const [activeCase, setActiveCase] = useState<LandCase | null>(null);
   const [casesList, setCasesList] = useState<CaseSummaryItem[]>([]);
